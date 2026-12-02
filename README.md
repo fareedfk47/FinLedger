@@ -8,8 +8,8 @@ The user interface was crafted using **Stitch** (following the *Sovereign Ledger
 
 > **Project Status:** 🚀 Live in Production  
 > 🌐 **Live Web Application:** [https://fin-ledger-kappa.vercel.app](https://fin-ledger-kappa.vercel.app)  
-> ⚙️ **Backend REST API:** [https://finledger-1-6qag.onrender.com](https://finledger-1-6qag.onrender.com)  
-> 🩺 **API Health Check:** [https://finledger-1-6qag.onrender.com/api/health](https://finledger-1-6qag.onrender.com/api/health)
+> ⚙️ **Backend REST API:** [https://finledger-bank.onrender.com](https://finledger-bank.onrender.com)  
+> 🩺 **API Health Check:** [https://finledger-bank.onrender.com/api/health](https://finledger-bank.onrender.com/api/health)
 
 ---
 

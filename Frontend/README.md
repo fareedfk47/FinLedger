@@ -8,7 +8,7 @@ Development, component architecture, and bug resolution were refined with techni
 
 > **Project Status:** 🚀 Live in Production  
 > 🌐 **Live Web Application:** [https://fin-ledger-kappa.vercel.app](https://fin-ledger-kappa.vercel.app)  
-> ⚙️ **Connected API:** [https://finledger-1-6qag.onrender.com/api](https://finledger-1-6qag.onrender.com/api)
+> ⚙️ **Connected API:** [https://finledger-bank.onrender.com/api](https://finledger-bank.onrender.com/api)
 
 ---
 

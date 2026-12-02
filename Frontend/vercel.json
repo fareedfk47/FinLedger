@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://finledger-1-6qag.onrender.com/api/:path*"
+      "destination": "https://finledger-bank.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
