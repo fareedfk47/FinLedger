@@ -119,7 +119,9 @@ Redux Store (store/index.js)
 ```text
 Frontend/
 ├── public/
-│   └── favicon.svg           # Custom FinLedger banking emblem favicon
+│   ├── favicon.svg           # Custom FinLedger banking emblem favicon
+│   ├── robots.txt
+│   └── sitemap.xml
 ├── src/
 │   ├── components/
 │   │   ├── AuthInitializer.jsx  # App-mount session checker
@@ -187,7 +189,7 @@ npm install
 
 ### 2. Run the Development Server
 
-Make sure the backend server is running on `http://localhost:3000`.
+Make sure the backend server is running on `http://localhost:8080`.
 
 ```bash
 npm run dev

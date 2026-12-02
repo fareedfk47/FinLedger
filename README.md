@@ -1,6 +1,6 @@
 # FinLedger — Full-Stack Banking Management System
 
-**FinLedger** is a full-stack banking management system and double-entry financial ledger platform, built with **Node.js, Express.js, MongoDB, React, Vite, Redux Toolkit, and Tailwind CSS**.
+**FinLedger** is a full-stack banking management system and double-entry financial ledger platform, built with **Java 21, Spring Boot 3, Spring Security 6, PostgreSQL, Flyway, React 19, Vite, Redux Toolkit, and Tailwind CSS**.
 
 The project provides an end-to-end banking application featuring authenticated sessions, multi-account management (Savings & Current), instant deposits, cash withdrawals, account-to-account funds transfers, double-entry ledger bookkeeping, and immutable security audit trails.
 
@@ -19,7 +19,7 @@ FinLedger is organized as a clean multi-package workspace:
 
 ```text
 FinLedger/
-├── Backend/          # Node.js + Express REST API with MongoDB & Mongoose
+├── Backend/          # Java 21 + Spring Boot 3 REST API with PostgreSQL, JPA & Flyway
 ├── Frontend/         # React 19 + Vite SPA with Redux Toolkit & Tailwind CSS
 └── README.md         # Repository root overview
 ```
@@ -31,25 +31,26 @@ FinLedger/
 ### Authentication & Security
 * User registration and login with input validation
 * JWT authentication with **HTTP-only secure cookies** (no client-side token exposure)
-* Password hashing with bcryptjs
-* Login rate limiting (5 failed attempts trigger lockout window)
-* Helmet security headers and CORS protection
+* Password hashing with BCrypt (`BCryptPasswordEncoder`)
+* Account lockout after 5 consecutive failed login attempts (15-minute window)
+* Spring Security 6 stateless filter chain and CORS protection
 * Protected frontend routes and session hydration
 
 ### Account Management
 * Multi-account support per user (Savings and Current Checking accounts)
-* Automated account number generation
-* Balance tracking with strict non-negative constraints
+* Automated 12-digit account number generation
+* Balance tracking with strict non-negative constraints and PostgreSQL check constraints
 * Privacy-first account masking (`•••• 1234`) with click-to-reveal and clipboard copy
 * Role-based administration (User, Manager, Admin) for account block/unblock/close operations
 
 ### Transactions & Ledger
 * **Instant Deposits**: Account balance top-ups with immediate ledger crediting
 * **Withdrawals**: Balance checks with overdraft prevention
-* **Account-to-Account Transfers**: Atomic balance debit and credit across accounts
-* **Cryptographic Idempotency**: Auto-generated UUID `Idempotency-Key` headers on all mutating operations to prevent double-charges
+* **Account-to-Account Transfers**: Atomic debit and credit using PostgreSQL pessimistic row locking (`SELECT ... FOR UPDATE`) in deterministic order to prevent deadlocks
+* **Cryptographic Idempotency**: Auto-generated UUID `Idempotency-Key` headers and SHA-256 request hashes on all mutating operations to prevent double-charges
 * **Double-Entry Financial Ledger**: Immutable trail recording transaction references, credit/debit classifications, and running balances
 * **Security Audit Trail**: Logs critical user events (logins, account creations, transfers) with timestamps and event descriptions
+* **Async Email Alerts**: Non-blocking (`@Async`) banking alert emails via Gmail REST API / SMTP
 
 ---
 
@@ -64,16 +65,16 @@ FinLedger/
 * **UI/UX Design:** Designed with **Stitch** (*Sovereign Ledger* design system)
 
 ### Backend
-* **Runtime:** Node.js
-* **Framework:** Express.js
-* **Database:** MongoDB Atlas with Mongoose ODM
-* **Security & Auth:** JSON Web Tokens (JWT), bcryptjs, cookie-parser, Helmet, Express Rate Limit
-* **Email Service:** Nodemailer
+* **Language:** Java 21 (LTS)
+* **Framework:** Spring Boot 3.3.5 (Web, Data JPA, Security, Mail)
+* **Database:** PostgreSQL 16 with Hibernate / Spring Data JPA & Flyway Migrations
+* **Security & Auth:** Spring Security 6, JJWT (HS256), BCrypt, HTTP-only cookies
+* **Email Service:** Async Gmail REST API (HTTPS) + JavaMailSender SMTP fallback
 
 ### Tooling & AI Assistance
 * **Design System:** Stitch
 * **AI Debugging & Pair Programming:** ChatGPT & Claude
-* **API Testing:** Postman & Thunder Client
+* **API Testing:** Postman & PowerShell
 * **Version Control:** Git, GitHub
 
 ---
@@ -84,17 +85,24 @@ FinLedger/
 FinLedger/
 │
 ├── Backend/
-│   ├── src/
-│   │   ├── config/          # Environment configuration
-│   │   ├── controllers/     # Route logic (auth, accounts, transactions)
-│   │   ├── db/              # MongoDB connection
-│   │   ├── middlewares/     # JWT auth, rate limiter, role authorization
-│   │   ├── models/          # User, Account, Transaction, Ledger, AuditLog
-│   │   ├── routes/          # Express route definitions
-│   │   └── services/        # Audit logging, email services
-│   ├── package.json
-│   ├── README.md            # Detailed Backend API documentation
-│   └── server.js            # Express server entry point
+│   ├── src/main/
+│   │   ├── java/com/finledger/
+│   │   │   ├── FinLedgerApplication.java
+│   │   │   ├── config/          # Security & CORS configuration
+│   │   │   ├── controller/      # Auth, Account, Transaction, Health REST APIs
+│   │   │   ├── entity/          # User, Account, Transaction, LedgerEntry, AuditLog
+│   │   │   ├── exception/       # Custom ApiException & GlobalExceptionHandler
+│   │   │   ├── repository/      # Spring Data JPA repositories & row locks
+│   │   │   ├── security/        # JwtService & JwtAuthFilter
+│   │   │   └── service/         # Auth, Account, Transaction, Audit, Email services
+│   │   └── resources/
+│   │       ├── application.yml
+│   │       └── db/migration/    # Flyway SQL migrations
+│   ├── docker-compose.yml       # Local PostgreSQL container
+│   ├── Dockerfile               # Production container build
+│   ├── LICENSE
+│   ├── pom.xml                  # Maven build configuration
+│   └── README.md                # Detailed Backend API documentation
 │
 ├── Frontend/
 │   ├── src/
@@ -117,9 +125,9 @@ FinLedger/
 ## Quick Start
 
 ### Prerequisites
-* **Node.js** (v18 or higher recommended)
-* **npm**
-* **MongoDB** (local instance or MongoDB Atlas cluster)
+* **Java 21 (JDK)** and **Maven 3.9+**
+* **PostgreSQL 16** (local or via `Backend/docker-compose.yml`)
+* **Node.js** (v18+ for Frontend)
 
 ### 1. Clone the Repository
 
@@ -130,25 +138,28 @@ cd FinLedger
 
 ### 2. Setup the Backend
 
+Start PostgreSQL via Docker:
+
 ```bash
 cd Backend
-npm install
+docker compose up -d
 ```
 
 Create a `.env` file in `Backend/` (see `Backend/.env.example` for reference):
 
 ```env
-MONGOOSE_URI=your_mongodb_connection_string
+DB_URL=jdbc:postgresql://localhost:5432/finledger_db
+DB_USERNAME=postgres
+DB_PASSWORD=postgres
 JWT_SECRETKEY=your_secret_key
-NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
 ```
 
-Start the backend development server:
+Start the Spring Boot server:
 
 ```bash
-npm run dev
-# Backend server runs on http://localhost:3000
+mvn spring-boot:run
+# Backend server runs on http://localhost:8080
 ```
 
 ### 3. Setup the Frontend

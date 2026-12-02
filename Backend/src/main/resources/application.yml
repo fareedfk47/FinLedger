@@ -1,0 +1,41 @@
+server:
+  port: ${JAVA_PORT:8080}
+
+spring:
+  application:
+    name: finledger-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:Backend/.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finledger_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${EMAIL_USER:}
+    password: ${EMAIL_PASS:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+jwt:
+  secret: ${JWT_SECRETKEY:finledger-dev-jwt-secret-key-change-in-production}
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  cookie:
+    secure: ${COOKIE_SECURE:false}
+    same-site: ${COOKIE_SAME_SITE:Strict}
+
+email:
+  user: ${EMAIL_USER:}
+  client-id: ${CLIENT_ID:}
+  client-secret: ${CLIENT_SECRET:}
+  refresh-token: ${REFRESH_TOKEN:}

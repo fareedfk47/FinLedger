@@ -1,25 +1,32 @@
 services:
   - type: web
     name: finledger-api
-    runtime: node
+    runtime: docker
     rootDir: Backend
-    buildCommand: npm install
-    startCommand: node server.js
+    dockerfilePath: ./Dockerfile
     plan: free
     envVars:
-      - key: NODE_ENV
-        value: production
       - key: PORT
         value: 10000
       - key: FRONTEND_URL
         sync: false
-      - key: MONGOOSE_URI
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: None
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
         sync: false
       - key: JWT_SECRETKEY
         sync: false
       - key: CLIENT_ID
         sync: false
       - key: CLIENT_SECRET
+        sync: false
+      - key: REFRESH_TOKEN
         sync: false
       - key: EMAIL_USER
         sync: false
