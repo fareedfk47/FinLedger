@@ -30,6 +30,9 @@ public class Account {
     @Column(nullable = false, length = 20)
     private String status = "active";
 
+    @Column(name = "pin_hash")
+    private String pinHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -61,6 +64,8 @@ public class Account {
     public void setBalance(BigDecimal balance) { this.balance = balance; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getPinHash() { return pinHash; }
+    public void setPinHash(String pinHash) { this.pinHash = pinHash; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

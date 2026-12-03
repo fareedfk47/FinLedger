@@ -92,6 +92,7 @@ export function getAuditActionLabel(action) {
     ACCOUNT_BLOCKED: "Account Blocked",
     ACCOUNT_UNBLOCKED: "Account Unblocked",
     ACCOUNT_CLOSED: "Account Closed",
+    ACCOUNT_PIN_UPDATED: "Account PIN Updated",
   };
   return labels[action] || action;
 }

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { updateAccount } from "../../store/accountsSlice";
-import { getAccountByNumber } from "../../services/accountService";
+import { getAccountByNumber, updateAccountPin } from "../../services/accountService";
 import { deposit, withdraw } from "../../services/transactionService";
 import { formatCurrency, formatDate, maskAccountNumber } from "../../utils/formatters";
 import Spinner from "../../components/ui/Spinner";
@@ -25,6 +25,9 @@ function AccountDetails() {
 
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const [pin, setPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [isSavingPin, setIsSavingPin] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [revealed, setRevealed] = useState(false);
@@ -66,14 +69,19 @@ function AccountDetails() {
       return;
     }
 
+    if (!/^\d{4,6}$/.test(pin)) {
+      setFormError("Please enter your 4 to 6 digit account PIN.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       if (activeTab === "deposit") {
-        await deposit(accountNumber, numAmount, description.trim());
+        await deposit(accountNumber, numAmount, description.trim(), pin);
         showToast(`Deposited ${formatCurrency(numAmount)}.`, "success");
       } else {
-        await withdraw(accountNumber, numAmount, description.trim());
+        await withdraw(accountNumber, numAmount, description.trim(), pin);
         showToast(`Withdrew ${formatCurrency(numAmount)}.`, "success");
       }
 
@@ -85,12 +93,36 @@ function AccountDetails() {
 
       setAmount("");
       setDescription("");
+      setPin("");
     } catch (err) {
       setFormError(
         err.response?.data?.message || `Failed to process ${activeTab}.`
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSetInitialPin = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    if (!/^\d{4,6}$/.test(newPin)) {
+      setFormError("PIN must be 4 to 6 digits.");
+      return;
+    }
+    setIsSavingPin(true);
+    try {
+      const res = await updateAccountPin(accountNumber, newPin, "");
+      if (res.account) {
+        setAccount(res.account);
+        dispatch(updateAccount(res.account));
+      }
+      setNewPin("");
+      showToast("Account PIN set.", "success");
+    } catch (err) {
+      setFormError(err.response?.data?.message || "Could not set PIN.");
+    } finally {
+      setIsSavingPin(false);
     }
   };
 
@@ -240,6 +272,35 @@ function AccountDetails() {
           </div>
         )}
 
+        {account.pinSet === false && (
+          <form
+            onSubmit={handleSetInitialPin}
+            className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          >
+            <span className="text-xs text-amber-900 font-medium">
+              Set a 4–6 digit PIN for this account before transacting.
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="4–6 digit PIN"
+                className="w-32 h-8 px-2.5 rounded-md border border-amber-300 bg-white text-xs text-slate-900 outline-none focus:border-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={isSavingPin}
+                className="h-8 px-3 rounded-md bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50"
+              >
+                {isSavingPin ? "Saving..." : "Set PIN"}
+              </button>
+            </div>
+          </form>
+        )}
+
         <form onSubmit={handleTransaction} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-700 block">
@@ -275,23 +336,41 @@ function AccountDetails() {
             ))}
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700 block">
-              Note (optional)
-            </label>
-            <input
-              type="text"
-              maxLength={200}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Salary, ATM cash, Bill payment"
-              className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700 block">
+                Note (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g. Salary, ATM cash, Bill payment"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700 block">
+                Account PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="Enter 4–6 digit PIN"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
           </div>
 
           <button
             type="submit"
-            disabled={isSubmitting || account.status !== "active"}
+            disabled={isSubmitting || account.status !== "active" || account.pinSet === false}
             className="w-full h-10 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting && <Spinner size="sm" />}

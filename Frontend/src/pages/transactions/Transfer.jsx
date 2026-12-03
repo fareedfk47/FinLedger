@@ -23,6 +23,7 @@ function Transfer() {
   const [confirmToAccountNumber, setConfirmToAccountNumber] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const [pin, setPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successReceipt, setSuccessReceipt] = useState(null);
@@ -74,6 +75,11 @@ function Transfer() {
       return;
     }
 
+    if (!/^\d{4,6}$/.test(pin)) {
+      setFormError("Please enter your 4 to 6 digit account PIN.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -81,7 +87,8 @@ function Transfer() {
         fromAccountNumber,
         toAccountNumber.trim(),
         numAmount,
-        description.trim()
+        description.trim(),
+        pin
       );
 
       const accData = await getMyAccounts();
@@ -101,6 +108,7 @@ function Transfer() {
       setToAccountNumber("");
       setConfirmToAccountNumber("");
       setDescription("");
+      setPin("");
     } catch (err) {
       setFormError(
         err.response?.data?.message ||
@@ -279,23 +287,54 @@ function Transfer() {
             ))}
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs text-slate-600 block">
-              Note (optional)
-            </label>
-            <input
-              type="text"
-              maxLength={200}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Rent, invoice, savings transfer"
-              className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs text-slate-600 block">
+                Note (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g. Rent, invoice, savings transfer"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-slate-600 block">
+                Account PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="Enter 4–6 digit PIN"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
           </div>
+
+          {selectedSourceAccount?.pinSet === false && (
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
+              <span>This account does not have a PIN yet.</span>
+              <button
+                type="button"
+                onClick={() => navigate(`/accounts/${selectedSourceAccount.accountNumber}`)}
+                className="font-semibold underline shrink-0"
+              >
+                Set PIN
+              </button>
+            </div>
+          )}
 
           <button
             type="submit"
-            disabled={isSubmitting || !isMatching}
+            disabled={isSubmitting || !isMatching || selectedSourceAccount?.pinSet === false}
             className="w-full h-10 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting && <Spinner size="sm" />}

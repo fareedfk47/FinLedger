@@ -12,6 +12,7 @@ import com.finledger.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -31,11 +32,12 @@ public class TransactionService {
     private final AuditService auditService;
     private final EmailService emailService;
     private final TransactionTemplate transactionTemplate;
+    private final PasswordEncoder passwordEncoder;
 
     public TransactionService(AccountRepository accountRepository, TransactionRepository transactionRepository,
                               LedgerEntryRepository ledgerRepository, UserRepository userRepository,
                               AuditService auditService, EmailService emailService,
-                              TransactionTemplate transactionTemplate) {
+                              TransactionTemplate transactionTemplate, PasswordEncoder passwordEncoder) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.ledgerRepository = ledgerRepository;
@@ -43,12 +45,14 @@ public class TransactionService {
         this.auditService = auditService;
         this.emailService = emailService;
         this.transactionTemplate = transactionTemplate;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public OperationResult deposit(UUID userId, String idempotencyKey, String accountNumber,
-                                   BigDecimal amount, String description, String ip, String userAgent) {
+                                   BigDecimal amount, String description, String pin, String ip, String userAgent) {
         requireIdempotencyKey(idempotencyKey);
         if (isBlank(accountNumber)) throw new ApiException(400, "Account number is required");
+        if (isBlank(pin)) throw new ApiException(400, "Account PIN is required");
         BigDecimal validAmount = validateAmount(amount);
         String cleanDesc = validateDescription(description);
         String requestHash = sha256("deposit|" + accountNumber + "|" + validAmount.toPlainString() + "|" + cleanDesc);
@@ -57,6 +61,7 @@ public class TransactionService {
             Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
                     .orElseThrow(() -> new ApiException(404, "Account not found"));
             if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
+            verifyAccountPin(account, pin);
 
             account.setBalance(account.getBalance().add(validAmount));
             accountRepository.save(account);
@@ -77,9 +82,10 @@ public class TransactionService {
     }
 
     public OperationResult withdraw(UUID userId, String idempotencyKey, String accountNumber,
-                                    BigDecimal amount, String description, String ip, String userAgent) {
+                                    BigDecimal amount, String description, String pin, String ip, String userAgent) {
         requireIdempotencyKey(idempotencyKey);
         if (isBlank(accountNumber)) throw new ApiException(400, "Account number is required");
+        if (isBlank(pin)) throw new ApiException(400, "Account PIN is required");
         BigDecimal validAmount = validateAmount(amount);
         String cleanDesc = validateDescription(description);
         String requestHash = sha256("withdraw|" + accountNumber + "|" + validAmount.toPlainString() + "|" + cleanDesc);
@@ -88,6 +94,7 @@ public class TransactionService {
             Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
                     .orElseThrow(() -> new ApiException(404, "Account not found"));
             if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
+            verifyAccountPin(account, pin);
             if (account.getBalance().compareTo(validAmount) < 0) throw new ApiException(400, "Insufficient balance");
 
             account.setBalance(account.getBalance().subtract(validAmount));
@@ -110,11 +117,12 @@ public class TransactionService {
 
     public OperationResult transfer(UUID userId, String idempotencyKey, String fromAccountNumber,
                                     String toAccountNumber, BigDecimal amount, String description,
-                                    String ip, String userAgent) {
+                                    String pin, String ip, String userAgent) {
         requireIdempotencyKey(idempotencyKey);
         if (isBlank(fromAccountNumber)) throw new ApiException(400, "Sender account number is required");
         if (isBlank(toAccountNumber)) throw new ApiException(400, "Receiver account number is required");
         if (fromAccountNumber.equals(toAccountNumber)) throw new ApiException(400, "Sender and receiver accounts must be different");
+        if (isBlank(pin)) throw new ApiException(400, "Account PIN is required");
 
         BigDecimal validAmount = validateAmount(amount);
         String cleanDesc = validateDescription(description);
@@ -134,6 +142,7 @@ public class TransactionService {
                 throw new ApiException(404, "Sender account not found");
             }
             if (!"active".equals(fromAccount.getStatus())) throw new ApiException(400, "Sender account is not active");
+            verifyAccountPin(fromAccount, pin);
             if (toAccount == null) throw new ApiException(404, "Receiver account not found");
             if (!"active".equals(toAccount.getStatus())) throw new ApiException(400, "Receiver account is not active");
             if (!fromAccount.getCurrency().equals(toAccount.getCurrency())) throw new ApiException(400, "Currency mismatch between accounts");
@@ -318,6 +327,15 @@ public class TransactionService {
     private OperationResult alreadyProcessed(UUID userId, Transaction existing) {
         User user = userRepository.findById(userId).orElse(null);
         return new OperationResult(200, "Transaction already processed", user, toTransactionMap(existing));
+    }
+
+    private void verifyAccountPin(Account account, String rawPin) {
+        if (account.getPinHash() == null) {
+            throw new ApiException(400, "Please set an account PIN before making transactions");
+        }
+        if (isBlank(rawPin) || !passwordEncoder.matches(rawPin.trim(), account.getPinHash())) {
+            throw new ApiException(401, "Invalid account PIN");
+        }
     }
 
     private void requireIdempotencyKey(String key) {

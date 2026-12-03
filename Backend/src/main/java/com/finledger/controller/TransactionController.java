@@ -30,7 +30,7 @@ public class TransactionController {
             @RequestBody DepositWithdrawRequest body,
             HttpServletRequest req) {
         var result = transactionService.deposit(userId, idempotencyKey, body.accountNumber(),
-                body.amount(), body.description(), req.getRemoteAddr(), req.getHeader("User-Agent"));
+                body.amount(), body.description(), body.pin(), req.getRemoteAddr(), req.getHeader("User-Agent"));
         return buildResponse(result);
     }
 
@@ -41,7 +41,7 @@ public class TransactionController {
             @RequestBody DepositWithdrawRequest body,
             HttpServletRequest req) {
         var result = transactionService.withdraw(userId, idempotencyKey, body.accountNumber(),
-                body.amount(), body.description(), req.getRemoteAddr(), req.getHeader("User-Agent"));
+                body.amount(), body.description(), body.pin(), req.getRemoteAddr(), req.getHeader("User-Agent"));
         return buildResponse(result);
     }
 
@@ -52,7 +52,7 @@ public class TransactionController {
             @RequestBody TransferRequest body,
             HttpServletRequest req) {
         var result = transactionService.transfer(userId, idempotencyKey, body.fromAccountNumber(),
-                body.toAccountNumber(), body.amount(), body.description(),
+                body.toAccountNumber(), body.amount(), body.description(), body.pin(),
                 req.getRemoteAddr(), req.getHeader("User-Agent"));
         return buildResponse(result);
     }
@@ -95,6 +95,6 @@ public class TransactionController {
         ));
     }
 
-    public record DepositWithdrawRequest(String accountNumber, BigDecimal amount, String description) {}
-    public record TransferRequest(String fromAccountNumber, String toAccountNumber, BigDecimal amount, String description) {}
+    public record DepositWithdrawRequest(String accountNumber, BigDecimal amount, String description, String pin) {}
+    public record TransferRequest(String fromAccountNumber, String toAccountNumber, BigDecimal amount, String description, String pin) {}
 }

@@ -25,12 +25,28 @@ public class AccountController {
             @RequestBody(required = false) CreateAccountRequest body,
             HttpServletRequest req) {
         String accountType = body != null ? body.accountType() : null;
+        String pin = body != null ? body.pin() : null;
         Map<String, Object> account = accountService.createAccount(
-                userId, accountType, req.getRemoteAddr(), req.getHeader("User-Agent"));
+                userId, accountType, pin, req.getRemoteAddr(), req.getHeader("User-Agent"));
         return ResponseEntity.status(201).body(Map.of(
                 "message", "Account created successfully",
                 "status", "Success",
                 "account", account
+        ));
+    }
+
+    @PatchMapping("/{accountNumber}/pin")
+    public ResponseEntity<Map<String, Object>> updatePin(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable String accountNumber,
+            @RequestBody(required = false) UpdatePinRequest body,
+            HttpServletRequest req) {
+        String currentPin = body != null ? body.currentPin() : null;
+        String newPin = body != null ? body.newPin() : null;
+        return ResponseEntity.ok(Map.of(
+                "message", "Account PIN updated successfully",
+                "status", "Success",
+                "account", accountService.updatePin(userId, accountNumber, currentPin, newPin, req.getRemoteAddr(), req.getHeader("User-Agent"))
         ));
     }
 
@@ -82,5 +98,6 @@ public class AccountController {
         ));
     }
 
-    public record CreateAccountRequest(String accountType) {}
+    public record CreateAccountRequest(String accountType, String pin) {}
+    public record UpdatePinRequest(String currentPin, String newPin) {}
 }

@@ -14,10 +14,10 @@ function generateIdempotencyKey() {
  * Body: { accountNumber, amount, description? }
  * Returns: { user, transaction }
  */
-export async function deposit(accountNumber, amount, description = "") {
+export async function deposit(accountNumber, amount, description = "", pin = "") {
   const response = await axiosInstance.post(
     "/transactions/deposit",
-    { accountNumber, amount, description },
+    { accountNumber, amount, description, pin },
     { headers: { "Idempotency-Key": generateIdempotencyKey() } }
   );
   return response.data;
@@ -26,13 +26,13 @@ export async function deposit(accountNumber, amount, description = "") {
 /**
  * POST /api/transactions/withdraw
  * Headers: Idempotency-Key
- * Body: { accountNumber, amount, description? }
+ * Body: { accountNumber, amount, description?, pin }
  * Returns: { user, transaction }
  */
-export async function withdraw(accountNumber, amount, description = "") {
+export async function withdraw(accountNumber, amount, description = "", pin = "") {
   const response = await axiosInstance.post(
     "/transactions/withdraw",
-    { accountNumber, amount, description },
+    { accountNumber, amount, description, pin },
     { headers: { "Idempotency-Key": generateIdempotencyKey() } }
   );
   return response.data;
@@ -41,18 +41,19 @@ export async function withdraw(accountNumber, amount, description = "") {
 /**
  * POST /api/transactions/transfer
  * Headers: Idempotency-Key
- * Body: { fromAccountNumber, toAccountNumber, amount, description? }
+ * Body: { fromAccountNumber, toAccountNumber, amount, description?, pin }
  * Returns: { user, transaction }
  */
 export async function transfer(
   fromAccountNumber,
   toAccountNumber,
   amount,
-  description = ""
+  description = "",
+  pin = ""
 ) {
   const response = await axiosInstance.post(
     "/transactions/transfer",
-    { fromAccountNumber, toAccountNumber, amount, description },
+    { fromAccountNumber, toAccountNumber, amount, description, pin },
     { headers: { "Idempotency-Key": generateIdempotencyKey() } }
   );
   return response.data;

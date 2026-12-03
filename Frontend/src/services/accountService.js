@@ -23,8 +23,16 @@ export async function getAccountByNumber(accountNumber) {
  * Body: { accountType } — "savings" | "current"
  * Returns: { account }
  */
-export async function createAccount(accountType = "savings") {
-  const response = await axiosInstance.post("/accounts", { accountType });
+export async function createAccount(accountType = "savings", pin) {
+  const response = await axiosInstance.post("/accounts", { accountType, pin });
+  return response.data;
+}
+
+export async function updateAccountPin(accountNumber, newPin, currentPin = "") {
+  const response = await axiosInstance.patch(`/accounts/${accountNumber}/pin`, {
+    currentPin,
+    newPin,
+  });
   return response.data;
 }
 

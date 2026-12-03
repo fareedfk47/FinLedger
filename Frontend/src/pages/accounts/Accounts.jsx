@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { addAccount } from "../../store/accountsSlice";
-import { createAccount } from "../../services/accountService";
+import { addAccount, updateAccount } from "../../store/accountsSlice";
+import { createAccount, updateAccountPin } from "../../services/accountService";
 import { formatCurrency, maskAccountNumber } from "../../utils/formatters";
 import Spinner from "../../components/ui/Spinner";
 import StatusBadge from "../../components/ui/StatusBadge";
@@ -18,8 +18,15 @@ function Accounts() {
   const [revealedAccounts, setRevealedAccounts] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newAccountType, setNewAccountType] = useState("savings");
+  const [newAccountPin, setNewAccountPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState("");
+
+  const [pinTarget, setPinTarget] = useState(null);
+  const [currentPin, setCurrentPin] = useState("");
+  const [nextPin, setNextPin] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [isUpdatingPin, setIsUpdatingPin] = useState(false);
 
   const totalBalance = accounts.reduce((acc, curr) => acc + (curr.balance || 0), 0);
   const activeCount = accounts.filter((a) => a.status === "active").length;
@@ -39,16 +46,21 @@ function Accounts() {
   const handleOpenAccount = async (e) => {
     e.preventDefault();
     setModalError("");
+    if (!/^\d{4,6}$/.test(newAccountPin)) {
+      setModalError("Please enter a 4 to 6 digit numeric PIN.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
-      const res = await createAccount(newAccountType);
+      const res = await createAccount(newAccountType, newAccountPin);
       if (res.account) {
         dispatch(addAccount(res.account));
         showToast(
           `${newAccountType === "savings" ? "Savings" : "Current"} account created.`,
           "success"
         );
+        setNewAccountPin("");
         setIsModalOpen(false);
       }
     } catch (err) {
@@ -57,6 +69,30 @@ function Accounts() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSavePin = async (e) => {
+    e.preventDefault();
+    setPinError("");
+    if (!/^\d{4,6}$/.test(nextPin)) {
+      setPinError("New PIN must be 4 to 6 digits.");
+      return;
+    }
+    setIsUpdatingPin(true);
+    try {
+      const res = await updateAccountPin(pinTarget.accountNumber, nextPin, currentPin);
+      if (res.account) {
+        dispatch(updateAccount(res.account));
+      }
+      showToast("Account PIN saved.", "success");
+      setPinTarget(null);
+      setCurrentPin("");
+      setNextPin("");
+    } catch (err) {
+      setPinError(err.response?.data?.message || "Could not update PIN.");
+    } finally {
+      setIsUpdatingPin(false);
     }
   };
 
@@ -183,12 +219,30 @@ function Accounts() {
                     </span>
                   </div>
 
-                  <button
-                    onClick={() => navigate(`/accounts/${acc.accountNumber}`)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors"
-                  >
-                    Deposit / Withdraw
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinTarget(acc);
+                        setCurrentPin("");
+                        setNextPin("");
+                        setPinError("");
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                        acc.pinSet
+                          ? "border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
+                          : "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {acc.pinSet ? "Change PIN" : "Set PIN"}
+                    </button>
+                    <button
+                      onClick={() => navigate(`/accounts/${acc.accountNumber}`)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors"
+                    >
+                      Deposit / Withdraw
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -275,6 +329,22 @@ function Accounts() {
                 </label>
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700 block">
+                  Account PIN (4–6 digits)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={newAccountPin}
+                  onChange={(e) => setNewAccountPin(e.target.value.replace(/\D/g, ""))}
+                  placeholder="Enter 4–6 digit PIN"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+                />
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -290,6 +360,85 @@ function Accounts() {
                 >
                   {isSubmitting && <Spinner size="sm" />}
                   <span>{isSubmitting ? "Creating..." : "Create account"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Set / Change PIN Modal */}
+      {pinTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-slate-900">
+                {pinTarget.pinSet ? "Change account PIN" : "Set account PIN"}
+              </h2>
+              <button
+                onClick={() => setPinTarget(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {pinError && (
+              <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                {pinError}
+              </div>
+            )}
+
+            <form onSubmit={handleSavePin} className="space-y-4">
+              {pinTarget.pinSet && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-slate-700 block">
+                    Current PIN
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={currentPin}
+                    onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ""))}
+                    placeholder="Current PIN"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal outline-none focus:border-slate-900"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700 block">
+                  New PIN (4–6 digits)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={nextPin}
+                  onChange={(e) => setNextPin(e.target.value.replace(/\D/g, ""))}
+                  placeholder="Enter 4–6 digit PIN"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal outline-none focus:border-slate-900"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPinTarget(null)}
+                  className="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingPin}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {isUpdatingPin && <Spinner size="sm" />}
+                  <span>Save PIN</span>
                 </button>
               </div>
             </form>
