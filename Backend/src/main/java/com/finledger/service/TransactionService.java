@@ -334,7 +334,7 @@ public class TransactionService {
             throw new ApiException(400, "Please set an account PIN before making transactions");
         }
         if (isBlank(rawPin) || !passwordEncoder.matches(rawPin.trim(), account.getPinHash())) {
-            throw new ApiException(401, "Invalid account PIN");
+            throw new ApiException(403, "Invalid account PIN");
         }
     }
 

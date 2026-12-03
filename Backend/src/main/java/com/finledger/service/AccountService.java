@@ -68,7 +68,7 @@ public class AccountService {
         if (account.getPinHash() != null) {
             if (currentPin == null || currentPin.trim().isEmpty()
                     || !passwordEncoder.matches(currentPin.trim(), account.getPinHash())) {
-                throw new ApiException(401, "Current PIN is incorrect");
+                throw new ApiException(403, "Current PIN is incorrect");
             }
         }
 
