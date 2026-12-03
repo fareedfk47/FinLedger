@@ -95,3 +95,28 @@ export function getAuditActionLabel(action) {
   };
   return labels[action] || action;
 }
+
+export function formatAccountRef(accountType, accountNumber) {
+  if (!accountType && !accountNumber) return "";
+  const label = accountType === "current" ? "Current" : accountType === "savings" ? "Savings" : "Account";
+  return `${label} ${maskAccountNumber(accountNumber)}`;
+}
+
+export function formatCounterparty(type, num, ownerName) {
+  if (!num) return "";
+  if (String(num).startsWith("•••• ")) {
+    return ownerName ? `${ownerName} (${num})` : num;
+  }
+  return formatAccountRef(type, num);
+}
+
+export function formatTransactionFlow(txn) {
+  if (txn.type === "transfer" && txn.fromAccountNumber && txn.toAccountNumber) {
+    return `${formatCounterparty(txn.fromAccountType, txn.fromAccountNumber, txn.fromOwnerName)} → ${formatCounterparty(
+      txn.toAccountType,
+      txn.toAccountNumber,
+      txn.toOwnerName
+    )}`;
+  }
+  return formatAccountRef(txn.accountType, txn.accountNumber);
+}

@@ -61,16 +61,18 @@ public class TransactionController {
     public ResponseEntity<Map<String, Object>> getMyTransactions(
             @AuthenticationPrincipal UUID userId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit) {
-        return ResponseEntity.ok(transactionService.getMyTransactions(userId, page, limit));
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) String accountNumber) {
+        return ResponseEntity.ok(transactionService.getMyTransactions(userId, page, limit, accountNumber));
     }
 
     @GetMapping("/ledger")
     public ResponseEntity<Map<String, Object>> getMyLedger(
             @AuthenticationPrincipal UUID userId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit) {
-        return ResponseEntity.ok(transactionService.getMyLedger(userId, page, limit));
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) String accountNumber) {
+        return ResponseEntity.ok(transactionService.getMyLedger(userId, page, limit, accountNumber));
     }
 
     @GetMapping("/audit-logs")

@@ -1,53 +1,64 @@
 import { useSelector } from "react-redux";
-import { useLocation } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { getInitials } from "../../utils/formatters";
 
-const pageTitles = {
-  "/dashboard": "Dashboard",
-  "/accounts": "Accounts",
-  "/transfer": "Transfer",
-  "/transactions": "Transactions",
-  "/ledger": "Ledger",
-  "/audit-logs": "Audit Logs",
-  "/profile": "Profile",
-};
+const navLinks = [
+  { to: "/dashboard", label: "Overview" },
+  { to: "/accounts", label: "Accounts" },
+  { to: "/transfer", label: "Transfer" },
+  { to: "/transactions", label: "Transactions" },
+  { to: "/ledger", label: "Ledger" },
+];
 
 function TopBar() {
   const user = useSelector((state) => state.auth.user);
-  const location = useLocation();
-
-  const subtitle =
-    pageTitles[location.pathname] ||
-    (location.pathname.startsWith("/accounts/") ? "Account Details" : "FinLedger");
-
   const initials = getInitials(user?.name || "");
 
   return (
-    <header className="fixed top-0 w-full z-50 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe">
-      <div className="h-16 px-4 flex items-center justify-between">
-        {/* Logo + page title */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[18px] text-on-primary">
-              account_balance
-            </span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-primary tracking-tight">
+    <header className="fixed top-0 w-full z-50 bg-white border-b border-slate-200 pt-safe">
+      <div className="max-w-5xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-6">
+        <div className="flex items-center gap-8">
+          <Link to="/dashboard" className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-md bg-slate-900 flex items-center justify-center text-white">
+              <span className="material-symbols-outlined text-[16px]">
+                account_balance
+              </span>
+            </div>
+            <span className="text-sm font-semibold text-slate-900 tracking-tight">
               FinLedger
             </span>
-            <span className="text-[11px] font-medium text-on-surface-variant">
-              {subtitle}
-            </span>
-          </div>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-1">
+            {navLinks.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    isActive
+                      ? "bg-slate-100 text-slate-900 font-semibold"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
 
-        {/* Avatar */}
-        <div className="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-          <span className="text-sm font-bold text-on-primary-container">
-            {initials}
+        <Link
+          to="/profile"
+          className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900"
+        >
+          <span className="hidden sm:inline font-medium truncate max-w-[140px]">
+            {user?.name || "Account"}
           </span>
-        </div>
+          <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-white">{initials}</span>
+          </div>
+        </Link>
       </div>
     </header>
   );

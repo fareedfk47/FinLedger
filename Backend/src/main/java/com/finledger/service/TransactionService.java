@@ -9,15 +9,17 @@ import com.finledger.repository.AccountRepository;
 import com.finledger.repository.LedgerEntryRepository;
 import com.finledger.repository.TransactionRepository;
 import com.finledger.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.function.Supplier;
 
 @Service
 public class TransactionService {
@@ -28,19 +30,21 @@ public class TransactionService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final EmailService emailService;
+    private final TransactionTemplate transactionTemplate;
 
     public TransactionService(AccountRepository accountRepository, TransactionRepository transactionRepository,
                               LedgerEntryRepository ledgerRepository, UserRepository userRepository,
-                              AuditService auditService, EmailService emailService) {
+                              AuditService auditService, EmailService emailService,
+                              TransactionTemplate transactionTemplate) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.emailService = emailService;
+        this.transactionTemplate = transactionTemplate;
     }
 
-    @Transactional
     public OperationResult deposit(UUID userId, String idempotencyKey, String accountNumber,
                                    BigDecimal amount, String description, String ip, String userAgent) {
         requireIdempotencyKey(idempotencyKey);
@@ -49,31 +53,29 @@ public class TransactionService {
         String cleanDesc = validateDescription(description);
         String requestHash = sha256("deposit|" + accountNumber + "|" + validAmount.toPlainString() + "|" + cleanDesc);
 
-        Transaction existing = checkIdempotency(userId, idempotencyKey, requestHash);
-        if (existing != null) return alreadyProcessed(userId, existing);
+        return executeIdempotent(userId, idempotencyKey, requestHash, () -> {
+            Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
+                    .orElseThrow(() -> new ApiException(404, "Account not found"));
+            if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
 
-        Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
-                .orElseThrow(() -> new ApiException(404, "Account not found"));
-        if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
+            account.setBalance(account.getBalance().add(validAmount));
+            accountRepository.save(account);
 
-        account.setBalance(account.getBalance().add(validAmount));
-        accountRepository.save(account);
+            Transaction tx = saveTransaction(userId, account.getId(), null, null, "deposit",
+                    validAmount, account.getBalance(), cleanDesc, idempotencyKey, requestHash);
+            saveLedger(account.getId(), tx.getId(), "credit", validAmount, account.getBalance(), cleanDesc);
+            auditService.createAuditLog(userId, "DEPOSIT", "transaction", tx.getId(),
+                    "Deposit of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
 
-        Transaction tx = saveTransaction(userId, account.getId(), null, null, "deposit",
-                validAmount, account.getBalance(), cleanDesc, idempotencyKey, requestHash);
-        saveLedger(account.getId(), tx.getId(), "credit", validAmount, account.getBalance(), cleanDesc);
-        auditService.createAuditLog(userId, "DEPOSIT", "transaction", tx.getId(),
-                "Deposit of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
-
-        User user = userRepository.findById(userId).orElse(null);
-        if (user != null) {
-            emailService.sendTransactionEmail(user.getEmail(), "deposit", validAmount,
-                    accountNumber, tx.getBalanceAfter(), cleanDesc, tx.getCreatedAt());
-        }
-        return new OperationResult(201, "Deposit successful", user, toTransactionMap(tx));
+            User user = userRepository.findById(userId).orElse(null);
+            if (user != null) {
+                emailService.sendTransactionEmail(user.getEmail(), "deposit", validAmount,
+                        accountNumber, tx.getBalanceAfter(), cleanDesc, tx.getCreatedAt());
+            }
+            return new OperationResult(201, "Deposit successful", user, toTransactionMap(tx));
+        });
     }
 
-    @Transactional
     public OperationResult withdraw(UUID userId, String idempotencyKey, String accountNumber,
                                     BigDecimal amount, String description, String ip, String userAgent) {
         requireIdempotencyKey(idempotencyKey);
@@ -82,32 +84,30 @@ public class TransactionService {
         String cleanDesc = validateDescription(description);
         String requestHash = sha256("withdraw|" + accountNumber + "|" + validAmount.toPlainString() + "|" + cleanDesc);
 
-        Transaction existing = checkIdempotency(userId, idempotencyKey, requestHash);
-        if (existing != null) return alreadyProcessed(userId, existing);
+        return executeIdempotent(userId, idempotencyKey, requestHash, () -> {
+            Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
+                    .orElseThrow(() -> new ApiException(404, "Account not found"));
+            if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
+            if (account.getBalance().compareTo(validAmount) < 0) throw new ApiException(400, "Insufficient balance");
 
-        Account account = accountRepository.findByAccountNumberAndUserIdForUpdate(accountNumber, userId)
-                .orElseThrow(() -> new ApiException(404, "Account not found"));
-        if (!"active".equals(account.getStatus())) throw new ApiException(400, "Account is not active");
-        if (account.getBalance().compareTo(validAmount) < 0) throw new ApiException(400, "Insufficient balance");
+            account.setBalance(account.getBalance().subtract(validAmount));
+            accountRepository.save(account);
 
-        account.setBalance(account.getBalance().subtract(validAmount));
-        accountRepository.save(account);
+            Transaction tx = saveTransaction(userId, account.getId(), null, null, "withdraw",
+                    validAmount, account.getBalance(), cleanDesc, idempotencyKey, requestHash);
+            saveLedger(account.getId(), tx.getId(), "debit", validAmount, account.getBalance(), cleanDesc);
+            auditService.createAuditLog(userId, "WITHDRAW", "transaction", tx.getId(),
+                    "Withdrawal of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
 
-        Transaction tx = saveTransaction(userId, account.getId(), null, null, "withdraw",
-                validAmount, account.getBalance(), cleanDesc, idempotencyKey, requestHash);
-        saveLedger(account.getId(), tx.getId(), "debit", validAmount, account.getBalance(), cleanDesc);
-        auditService.createAuditLog(userId, "WITHDRAW", "transaction", tx.getId(),
-                "Withdrawal of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
-
-        User user = userRepository.findById(userId).orElse(null);
-        if (user != null) {
-            emailService.sendTransactionEmail(user.getEmail(), "withdraw", validAmount,
-                    accountNumber, tx.getBalanceAfter(), cleanDesc, tx.getCreatedAt());
-        }
-        return new OperationResult(201, "Withdrawal successful", user, toTransactionMap(tx));
+            User user = userRepository.findById(userId).orElse(null);
+            if (user != null) {
+                emailService.sendTransactionEmail(user.getEmail(), "withdraw", validAmount,
+                        accountNumber, tx.getBalanceAfter(), cleanDesc, tx.getCreatedAt());
+            }
+            return new OperationResult(201, "Withdrawal successful", user, toTransactionMap(tx));
+        });
     }
 
-    @Transactional
     public OperationResult transfer(UUID userId, String idempotencyKey, String fromAccountNumber,
                                     String toAccountNumber, BigDecimal amount, String description,
                                     String ip, String userAgent) {
@@ -120,51 +120,64 @@ public class TransactionService {
         String cleanDesc = validateDescription(description);
         String requestHash = sha256("transfer|" + fromAccountNumber + "|" + toAccountNumber + "|" + validAmount.toPlainString() + "|" + cleanDesc);
 
-        Transaction existing = checkIdempotency(userId, idempotencyKey, requestHash);
-        if (existing != null) return alreadyProcessed(userId, existing);
+        return executeIdempotent(userId, idempotencyKey, requestHash, () -> {
+            // Lock both rows in deterministic order to avoid database deadlocks
+            String first = fromAccountNumber.compareTo(toAccountNumber) <= 0 ? fromAccountNumber : toAccountNumber;
+            String second = first.equals(fromAccountNumber) ? toAccountNumber : fromAccountNumber;
+            Account lockedFirst = accountRepository.findByAccountNumberForUpdate(first).orElse(null);
+            Account lockedSecond = accountRepository.findByAccountNumberForUpdate(second).orElse(null);
 
-        // Lock both rows in deterministic order to avoid database deadlocks
-        String first = fromAccountNumber.compareTo(toAccountNumber) <= 0 ? fromAccountNumber : toAccountNumber;
-        String second = first.equals(fromAccountNumber) ? toAccountNumber : fromAccountNumber;
-        Account lockedFirst = accountRepository.findByAccountNumberForUpdate(first).orElse(null);
-        Account lockedSecond = accountRepository.findByAccountNumberForUpdate(second).orElse(null);
+            Account fromAccount = first.equals(fromAccountNumber) ? lockedFirst : lockedSecond;
+            Account toAccount = first.equals(fromAccountNumber) ? lockedSecond : lockedFirst;
 
-        Account fromAccount = first.equals(fromAccountNumber) ? lockedFirst : lockedSecond;
-        Account toAccount = first.equals(fromAccountNumber) ? lockedSecond : lockedFirst;
+            if (fromAccount == null || !fromAccount.getUserId().equals(userId)) {
+                throw new ApiException(404, "Sender account not found");
+            }
+            if (!"active".equals(fromAccount.getStatus())) throw new ApiException(400, "Sender account is not active");
+            if (toAccount == null) throw new ApiException(404, "Receiver account not found");
+            if (!"active".equals(toAccount.getStatus())) throw new ApiException(400, "Receiver account is not active");
+            if (!fromAccount.getCurrency().equals(toAccount.getCurrency())) throw new ApiException(400, "Currency mismatch between accounts");
+            if (fromAccount.getBalance().compareTo(validAmount) < 0) throw new ApiException(400, "Insufficient balance");
 
-        if (fromAccount == null || !fromAccount.getUserId().equals(userId)) {
-            throw new ApiException(404, "Sender account not found");
-        }
-        if (!"active".equals(fromAccount.getStatus())) throw new ApiException(400, "Sender account is not active");
-        if (toAccount == null) throw new ApiException(404, "Receiver account not found");
-        if (!"active".equals(toAccount.getStatus())) throw new ApiException(400, "Receiver account is not active");
-        if (!fromAccount.getCurrency().equals(toAccount.getCurrency())) throw new ApiException(400, "Currency mismatch between accounts");
-        if (fromAccount.getBalance().compareTo(validAmount) < 0) throw new ApiException(400, "Insufficient balance");
+            fromAccount.setBalance(fromAccount.getBalance().subtract(validAmount));
+            toAccount.setBalance(toAccount.getBalance().add(validAmount));
+            accountRepository.save(fromAccount);
+            accountRepository.save(toAccount);
 
-        fromAccount.setBalance(fromAccount.getBalance().subtract(validAmount));
-        toAccount.setBalance(toAccount.getBalance().add(validAmount));
-        accountRepository.save(fromAccount);
-        accountRepository.save(toAccount);
+            Transaction tx = saveTransaction(userId, fromAccount.getId(), fromAccount.getId(), toAccount.getId(),
+                    "transfer", validAmount, fromAccount.getBalance(), cleanDesc, idempotencyKey, requestHash);
+            saveLedger(fromAccount.getId(), tx.getId(), "debit", validAmount, fromAccount.getBalance(), cleanDesc);
+            saveLedger(toAccount.getId(), tx.getId(), "credit", validAmount, toAccount.getBalance(), cleanDesc);
+            auditService.createAuditLog(userId, "TRANSFER", "transaction", tx.getId(),
+                    "Transfer of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
 
-        Transaction tx = saveTransaction(userId, fromAccount.getId(), fromAccount.getId(), toAccount.getId(),
-                "transfer", validAmount, fromAccount.getBalance(), cleanDesc, idempotencyKey, requestHash);
-        saveLedger(fromAccount.getId(), tx.getId(), "debit", validAmount, fromAccount.getBalance(), cleanDesc);
-        saveLedger(toAccount.getId(), tx.getId(), "credit", validAmount, toAccount.getBalance(), cleanDesc);
-        auditService.createAuditLog(userId, "TRANSFER", "transaction", tx.getId(),
-                "Transfer of " + validAmount.stripTrailingZeros().toPlainString() + " completed", null, ip, userAgent);
-
-        User user = userRepository.findById(userId).orElse(null);
-        if (user != null) {
-            String mailDesc = cleanDesc.isEmpty() ? "Transfer to " + toAccountNumber : cleanDesc;
-            emailService.sendTransactionEmail(user.getEmail(), "transfer", validAmount,
-                    fromAccountNumber, tx.getBalanceAfter(), mailDesc, tx.getCreatedAt());
-        }
-        return new OperationResult(201, "Transfer successful", user, toTransactionMap(tx));
+            User user = userRepository.findById(userId).orElse(null);
+            if (user != null) {
+                String mailDesc = cleanDesc.isEmpty() ? "Transfer to " + toAccountNumber : cleanDesc;
+                emailService.sendTransactionEmail(user.getEmail(), "transfer", validAmount,
+                        fromAccountNumber, tx.getBalanceAfter(), mailDesc, tx.getCreatedAt());
+            }
+            return new OperationResult(201, "Transfer successful", user, toTransactionMap(tx));
+        });
     }
 
-    public Map<String, Object> getMyTransactions(UUID userId, int page, int limit) {
+    private OperationResult executeIdempotent(UUID userId, String key, String hash, Supplier<OperationResult> action) {
+        Transaction existing = checkIdempotency(userId, key, hash);
+        if (existing != null) return alreadyProcessed(userId, existing);
+        try {
+            return transactionTemplate.execute(status -> action.get());
+        } catch (DataIntegrityViolationException ex) {
+            Transaction raced = transactionRepository.findByUserIdAndIdempotencyKey(userId, key).orElseThrow(() -> ex);
+            if (!raced.getRequestHash().equals(hash)) {
+                throw new ApiException(409, "Idempotency key already used for a different request");
+            }
+            return alreadyProcessed(userId, raced);
+        }
+    }
+
+    public Map<String, Object> getMyTransactions(UUID userId, int page, int limit, String accountNumber) {
         validatePagination(page, limit);
-        List<UUID> accountIds = accountRepository.findByUserId(userId).stream().map(Account::getId).toList();
+        List<UUID> accountIds = resolveAccountIds(userId, accountNumber);
         if (accountIds.isEmpty()) {
             return Map.of(
                     "message", "Transactions fetched successfully",
@@ -174,18 +187,29 @@ public class TransactionService {
             );
         }
 
-        Page<Transaction> result = transactionRepository.findUserTransactions(userId, accountIds, PageRequest.of(page - 1, limit));
+        Page<Transaction> result = transactionRepository.findUserTransactions(accountIds, PageRequest.of(page - 1, limit));
+        List<Transaction> txns = result.getContent();
+
+        Set<UUID> refAccountIds = new HashSet<>();
+        for (Transaction t : txns) {
+            if (t.getAccountId() != null) refAccountIds.add(t.getAccountId());
+            if (t.getFromAccountId() != null) refAccountIds.add(t.getFromAccountId());
+            if (t.getToAccountId() != null) refAccountIds.add(t.getToAccountId());
+        }
+        Map<UUID, Account> accountsById = loadAccountsById(refAccountIds);
+        Map<UUID, User> usersById = loadUsersByAccounts(accountsById);
+
         return Map.of(
                 "message", "Transactions fetched successfully",
                 "status", "Success",
                 "pagination", buildPagination(page, limit, result.getTotalElements(), "totalTransactions"),
-                "transactions", result.getContent().stream().map(this::toTransactionMap).toList()
+                "transactions", txns.stream().map(t -> toTransactionMap(t, userId, accountsById, usersById)).toList()
         );
     }
 
-    public Map<String, Object> getMyLedger(UUID userId, int page, int limit) {
+    public Map<String, Object> getMyLedger(UUID userId, int page, int limit, String accountNumber) {
         validatePagination(page, limit);
-        List<UUID> accountIds = accountRepository.findByUserId(userId).stream().map(Account::getId).toList();
+        List<UUID> accountIds = resolveAccountIds(userId, accountNumber);
         if (accountIds.isEmpty()) {
             return Map.of(
                     "message", "Ledger fetched successfully",
@@ -196,12 +220,58 @@ public class TransactionService {
         }
 
         Page<LedgerEntry> result = ledgerRepository.findByAccountIdInOrderByCreatedAtDescIdDesc(accountIds, PageRequest.of(page - 1, limit));
+        List<LedgerEntry> entries = result.getContent();
+
+        Set<UUID> txnIds = new HashSet<>();
+        Set<UUID> refAccountIds = new HashSet<>();
+        for (LedgerEntry l : entries) {
+            txnIds.add(l.getTransactionId());
+            refAccountIds.add(l.getAccountId());
+        }
+        Map<UUID, Transaction> txnsById = new HashMap<>();
+        if (!txnIds.isEmpty()) {
+            transactionRepository.findAllById(txnIds).forEach(t -> {
+                txnsById.put(t.getId(), t);
+                if (t.getFromAccountId() != null) refAccountIds.add(t.getFromAccountId());
+                if (t.getToAccountId() != null) refAccountIds.add(t.getToAccountId());
+            });
+        }
+        Map<UUID, Account> accountsById = loadAccountsById(refAccountIds);
+        Map<UUID, User> usersById = loadUsersByAccounts(accountsById);
+
         return Map.of(
                 "message", "Ledger fetched successfully",
                 "status", "Success",
                 "pagination", buildPagination(page, limit, result.getTotalElements(), "totalEntries"),
-                "ledger", result.getContent().stream().map(this::toLedgerMap).toList()
+                "ledger", entries.stream().map(l -> toLedgerMap(l, userId, txnsById, accountsById, usersById)).toList()
         );
+    }
+
+    private List<UUID> resolveAccountIds(UUID userId, String accountNumber) {
+        if (!isBlank(accountNumber)) {
+            Account account = accountRepository.findByAccountNumberAndUserId(accountNumber.trim(), userId)
+                    .orElseThrow(() -> new ApiException(404, "Account not found"));
+            return List.of(account.getId());
+        }
+        return accountRepository.findByUserId(userId).stream().map(Account::getId).toList();
+    }
+
+    private Map<UUID, Account> loadAccountsById(Set<UUID> accountIds) {
+        Map<UUID, Account> map = new HashMap<>();
+        if (!accountIds.isEmpty()) {
+            accountRepository.findAllById(accountIds).forEach(a -> map.put(a.getId(), a));
+        }
+        return map;
+    }
+
+    private Map<UUID, User> loadUsersByAccounts(Map<UUID, Account> accountsById) {
+        Set<UUID> userIds = new HashSet<>();
+        accountsById.values().forEach(a -> userIds.add(a.getUserId()));
+        Map<UUID, User> map = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            userRepository.findAllById(userIds).forEach(u -> map.put(u.getId(), u));
+        }
+        return map;
     }
 
     private Transaction saveTransaction(UUID userId, UUID accountId, UUID fromId, UUID toId,
@@ -286,6 +356,12 @@ public class TransactionService {
     }
 
     private Map<String, Object> toTransactionMap(Transaction t) {
+        return toTransactionMap(t, t.getUserId(), Map.of(), Map.of());
+    }
+
+    private Map<String, Object> toTransactionMap(Transaction t, UUID viewerId,
+                                                 Map<UUID, Account> accountsById,
+                                                 Map<UUID, User> usersById) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("_id", t.getId().toString());
         m.put("id", t.getId().toString());
@@ -293,9 +369,14 @@ public class TransactionService {
         m.put("account", t.getAccountId() != null ? t.getAccountId().toString() : null);
         m.put("fromAccount", t.getFromAccountId() != null ? t.getFromAccountId().toString() : null);
         m.put("toAccount", t.getToAccountId() != null ? t.getToAccountId().toString() : null);
+        putAccountRef(m, "", t.getAccountId(), viewerId, accountsById, null);
+        putAccountRef(m, "from", t.getFromAccountId(), viewerId, accountsById, usersById);
+        putAccountRef(m, "to", t.getToAccountId(), viewerId, accountsById, usersById);
+        boolean incoming = "transfer".equals(t.getType()) && !t.getUserId().equals(viewerId);
         m.put("type", t.getType());
+        m.put("incoming", incoming);
         m.put("amount", t.getAmount());
-        m.put("balanceAfter", t.getBalanceAfter());
+        m.put("balanceAfter", incoming ? null : t.getBalanceAfter());
         m.put("description", t.getDescription());
         m.put("status", t.getStatus());
         m.put("createdAt", t.getCreatedAt());
@@ -303,18 +384,49 @@ public class TransactionService {
         return m;
     }
 
-    private Map<String, Object> toLedgerMap(LedgerEntry l) {
+    private Map<String, Object> toLedgerMap(LedgerEntry l, UUID viewerId,
+                                            Map<UUID, Transaction> txnsById,
+                                            Map<UUID, Account> accountsById,
+                                            Map<UUID, User> usersById) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("_id", l.getId().toString());
         m.put("id", l.getId().toString());
         m.put("account", l.getAccountId().toString());
+        putAccountRef(m, "", l.getAccountId(), viewerId, accountsById, null);
         m.put("transaction", l.getTransactionId().toString());
+        Transaction tx = txnsById.get(l.getTransactionId());
+        if (tx != null) {
+            m.put("transactionType", tx.getType());
+            putAccountRef(m, "from", tx.getFromAccountId(), viewerId, accountsById, usersById);
+            putAccountRef(m, "to", tx.getToAccountId(), viewerId, accountsById, usersById);
+        }
         m.put("type", l.getType());
         m.put("amount", l.getAmount());
         m.put("balanceAfter", l.getBalanceAfter());
         m.put("description", l.getDescription());
         m.put("createdAt", l.getCreatedAt());
         return m;
+    }
+
+    private void putAccountRef(Map<String, Object> m, String prefix, UUID accountId, UUID viewerId,
+                               Map<UUID, Account> accountsById, Map<UUID, User> usersById) {
+        if (accountId == null) return;
+        Account acc = accountsById.get(accountId);
+        if (acc == null) return;
+        String num = acc.getAccountNumber();
+        String visibleNum = acc.getUserId().equals(viewerId)
+                ? num
+                : "•••• " + (num.length() >= 4 ? num.substring(num.length() - 4) : num);
+        String numKey = prefix.isEmpty() ? "accountNumber" : prefix + "AccountNumber";
+        String typeKey = prefix.isEmpty() ? "accountType" : prefix + "AccountType";
+        m.put(numKey, visibleNum);
+        m.put(typeKey, acc.getAccountType());
+        if (usersById != null && !prefix.isEmpty()) {
+            User owner = usersById.get(acc.getUserId());
+            if (owner != null) {
+                m.put(prefix + "OwnerName", owner.getName());
+            }
+        }
     }
 
     private String sha256(String input) {

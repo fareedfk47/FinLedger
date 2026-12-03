@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { setAccounts } from "../../store/accountsSlice";
 import { getMyAccounts } from "../../services/accountService";
 import { getMyTransactions } from "../../services/transactionService";
-import { formatCurrency, formatDateShort, maskAccountNumber } from "../../utils/formatters";
+import { getAiInsights } from "../../services/aiService";
+import { formatCurrency, formatDateShort, maskAccountNumber, formatTransactionFlow } from "../../utils/formatters";
 import Spinner from "../../components/ui/Spinner";
 import StatusBadge from "../../components/ui/StatusBadge";
 import EmptyState from "../../components/ui/EmptyState";
@@ -19,8 +20,25 @@ function Dashboard() {
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [isLoadingTxns, setIsLoadingTxns] = useState(true);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [isLoadingAi, setIsLoadingAi] = useState(false);
 
-  // Calculate totals
+  const handleAskAi = async (promptText = aiQuestion) => {
+    setIsLoadingAi(true);
+    setAiError("");
+    try {
+      const data = await getAiInsights(promptText);
+      setAiAnswer(data.answer || "");
+    } catch (err) {
+      setAiAnswer("");
+      setAiError(err.response?.data?.message || "Could not generate insights.");
+    } finally {
+      setIsLoadingAi(false);
+    }
+  };
+
   const totalBalance = accounts.reduce((acc, curr) => acc + (curr.balance || 0), 0);
   const savingsAccount = accounts.find((a) => a.accountType === "savings");
   const currentAccount = accounts.find((a) => a.accountType === "current");
@@ -28,7 +46,6 @@ function Dashboard() {
   const savingsBalance = savingsAccount?.balance || 0;
   const currentBalance = currentAccount?.balance || 0;
 
-  // Fetch updated accounts & recent transactions on mount
   useEffect(() => {
     async function loadData() {
       setIsLoadingAccounts(true);
@@ -59,326 +76,316 @@ function Dashboard() {
     loadData();
   }, [dispatch]);
 
-  // Greeting based on time of day
-  const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const firstName = user?.name?.split(" ")[0] || "Client";
 
   return (
-    <div className="flex flex-col w-full max-w-2xl mx-auto px-4 py-4 gap-4 pb-12">
-      {/* Greeting Header */}
-      <div className="flex items-center justify-between pt-1">
-        <div className="flex flex-col">
-          <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-            {greeting}, {user?.name?.split(" ")[0] || "Client"} 👋
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Header & Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+            Overview
           </h1>
-          <p className="text-sm text-on-surface-variant">
-            Financial health is looking strong today
+          <p className="text-xs text-slate-500 mt-0.5">
+            Welcome back, {firstName}
           </p>
         </div>
-        <div className="flex items-center">
-          <Link
-            to="/profile"
-            className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors"
-            title="Profile & Activity"
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                accounts.length > 0
+                  ? `/accounts/${accounts[0].accountNumber}?action=deposit`
+                  : "/accounts"
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <span className="material-symbols-outlined text-[20px]">
-              manage_accounts
+            <span className="material-symbols-outlined text-[15px] text-emerald-700">
+              south
             </span>
-          </Link>
+            Deposit
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                accounts.length > 0
+                  ? `/accounts/${accounts[0].accountNumber}?action=withdraw`
+                  : "/accounts"
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px] text-slate-600">
+              north
+            </span>
+            Withdraw
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/transfer")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]">sync_alt</span>
+            Transfer
+          </button>
         </div>
       </div>
 
-      {/* Balance Summary Hero Card */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-container text-on-primary p-5 shadow-sm">
-        {/* Subtle Geometric Watermark SVG */}
-        <svg
-          className="absolute -right-6 -bottom-8 w-44 h-44 text-on-primary/10 pointer-events-none"
-          fill="currentColor"
-          viewBox="0 0 200 200"
-        >
-          <circle cx="100" cy="100" fill="none" opacity="0.4" r="90" stroke="currentColor" strokeWidth="4" />
-          <path d="M100 20 A80 80 0 0 1 180 100 L100 100 Z" opacity="0.25" />
-          <circle cx="100" cy="100" fill="none" r="45" stroke="currentColor" strokeWidth="2" />
-          <rect fill="none" height="90" opacity="0.3" rx="16" stroke="currentColor" strokeWidth="3" transform="rotate(45 100 100)" width="90" x="55" y="55" />
-        </svg>
-
-        <div className="relative z-10 flex flex-col gap-2">
-          <div className="flex items-center justify-between">
+      {/* Balance Summary Card */}
+      <section className="rounded-xl bg-white border border-slate-200 p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-on-primary-container">
-                Total Net Balance
+              <span className="text-xs font-medium text-slate-500">
+                Total balance
               </span>
               <button
                 type="button"
                 aria-label="Toggle balance visibility"
                 onClick={() => setShowBalance(!showBalance)}
-                className="text-on-primary-container hover:text-on-primary transition-colors flex items-center"
+                className="text-slate-400 hover:text-slate-700 transition-colors flex items-center"
               >
-                <span className="material-symbols-outlined text-[18px]">
+                <span className="material-symbols-outlined text-[16px]">
                   {showBalance ? "visibility" : "visibility_off"}
                 </span>
               </button>
             </div>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-on-primary text-xs font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed"></span>
-              {accounts.length} {accounts.length === 1 ? "Account" : "Accounts"}
-            </span>
+            <div className="text-3xl font-semibold tracking-tight text-slate-900 tabular-nums mt-1">
+              {showBalance ? formatCurrency(totalBalance) : "₹ ••••••"}
+            </div>
           </div>
 
-          <div className="flex items-baseline gap-1 my-1">
-            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums">
-              {showBalance ? formatCurrency(totalBalance) : "₹ ••••••••"}
-            </span>
-          </div>
-
-          {/* Account Breakdown Pills */}
-          <div className="flex items-center gap-2 pt-1 flex-wrap">
+          <div className="flex items-center gap-5 flex-wrap text-xs border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
             {savingsAccount && (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-on-primary/10 backdrop-blur-sm text-on-primary text-xs">
-                <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
-                <span>Savings:</span>
-                <span className="font-semibold tabular-nums">
+              <div>
+                <span className="text-slate-500 block">Savings</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
                   {showBalance ? formatCurrency(savingsBalance) : "••••"}
                 </span>
               </div>
             )}
             {currentAccount && (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-on-primary/10 backdrop-blur-sm text-on-primary text-xs">
-                <span className="w-2 h-2 rounded-full bg-secondary-fixed"></span>
-                <span>Current:</span>
-                <span className="font-semibold tabular-nums">
+              <div>
+                <span className="text-slate-500 block">Current</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
                   {showBalance ? formatCurrency(currentBalance) : "••••"}
                 </span>
               </div>
             )}
             {accounts.length === 0 && !isLoadingAccounts && (
-              <span className="text-xs text-on-primary-container italic">
-                No active accounts yet. Open one below!
-              </span>
+              <span className="text-slate-500">No active accounts yet</span>
             )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Quick Actions Grid */}
-      <div className="grid grid-cols-4 gap-2.5">
-        <button
-          onClick={() => {
-            if (accounts.length > 0) {
-              navigate(`/accounts/${accounts[0].accountNumber}?action=deposit`);
-            } else {
-              navigate("/accounts");
-            }
-          }}
-          className="flex flex-col items-center justify-center p-3 rounded-2xl bg-surface-container-lowest shadow-sm hover:bg-surface-container-low transition-all active:scale-95 group border border-outline-variant/30"
-        >
-          <div className="w-11 h-11 rounded-full bg-tertiary-fixed/30 flex items-center justify-center text-tertiary transition-transform group-hover:scale-105">
-            <span className="material-symbols-outlined text-[22px]">south</span>
-          </div>
-          <span className="text-xs font-semibold text-on-surface mt-2">Deposit</span>
-        </button>
-
-        <button
-          onClick={() => {
-            if (accounts.length > 0) {
-              navigate(`/accounts/${accounts[0].accountNumber}?action=withdraw`);
-            } else {
-              navigate("/accounts");
-            }
-          }}
-          className="flex flex-col items-center justify-center p-3 rounded-2xl bg-surface-container-lowest shadow-sm hover:bg-surface-container-low transition-all active:scale-95 group border border-outline-variant/30"
-        >
-          <div className="w-11 h-11 rounded-full bg-error-container/40 flex items-center justify-center text-error transition-transform group-hover:scale-105">
-            <span className="material-symbols-outlined text-[22px]">north</span>
-          </div>
-          <span className="text-xs font-semibold text-on-surface mt-2">Withdraw</span>
-        </button>
-
-        <button
-          onClick={() => navigate("/transfer")}
-          className="flex flex-col items-center justify-center p-3 rounded-2xl bg-surface-container-lowest shadow-sm hover:bg-surface-container-low transition-all active:scale-95 group border border-outline-variant/30"
-        >
-          <div className="w-11 h-11 rounded-full bg-secondary-container flex items-center justify-center text-primary transition-transform group-hover:scale-105">
-            <span className="material-symbols-outlined text-[22px]">sync_alt</span>
-          </div>
-          <span className="text-xs font-semibold text-on-surface mt-2">Transfer</span>
-        </button>
-
-        <button
-          onClick={() => navigate("/ledger")}
-          className="flex flex-col items-center justify-center p-3 rounded-2xl bg-surface-container-lowest shadow-sm hover:bg-surface-container-low transition-all active:scale-95 group border border-outline-variant/30"
-        >
-          <div className="w-11 h-11 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant transition-transform group-hover:scale-105">
-            <span className="material-symbols-outlined text-[22px]">receipt_long</span>
-          </div>
-          <span className="text-xs font-semibold text-on-surface mt-2">Ledger</span>
-        </button>
-      </div>
-
-      {/* Linked Accounts Quick Overview */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-bold text-on-surface">Linked Accounts</h2>
-          <Link
-            to="/accounts"
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            Manage Accounts →
-          </Link>
-        </div>
-
-        {isLoadingAccounts ? (
-          <div className="py-8 flex justify-center">
-            <Spinner size="md" />
-          </div>
-        ) : accounts.length === 0 ? (
-          <div className="p-6 rounded-2xl bg-surface-container-lowest shadow-sm border border-outline-variant/30 text-center">
-            <p className="text-sm text-on-surface-variant mb-3">
-              You do not have any active bank accounts yet.
-            </p>
-            <Link
-              to="/accounts"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-sm"
-            >
-              <span className="material-symbols-outlined text-[16px]">add</span>
-              Open New Account
-            </Link>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {accounts.map((acc) => (
-              <div
-                key={acc._id || acc.accountNumber}
-                onClick={() => navigate(`/accounts/${acc.accountNumber}`)}
-                className="flex flex-col justify-between p-4 rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md border border-outline-variant/30 transition-all cursor-pointer group"
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          {/* Accounts */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">Accounts</h2>
+              <Link
+                to="/accounts"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900"
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary group-hover:bg-primary-fixed transition-colors">
-                    <span className="material-symbols-outlined text-[20px]">
-                      {acc.accountType === "current" ? "domain" : "savings"}
-                    </span>
-                  </div>
-                  <StatusBadge status={acc.status} />
-                </div>
-                <div>
-                  <span className="text-xs text-on-surface-variant block font-mono">
-                    {acc.accountType === "savings" ? "Savings" : "Current"} • {maskAccountNumber(acc.accountNumber)}
-                  </span>
-                  <span className="text-xl font-bold text-on-surface mt-1 block tabular-nums">
-                    {showBalance ? formatCurrency(acc.balance) : "₹ ••••••"}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Recent Transactions List */}
-      <div className="flex flex-col gap-2 mt-1">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-bold text-on-surface">Recent Transactions</h2>
-          <Link
-            to="/transactions"
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            See All ({recentTransactions.length})
-          </Link>
-        </div>
-
-        <div className="flex flex-col rounded-2xl bg-surface-container-lowest shadow-sm border border-outline-variant/30 overflow-hidden divide-y divide-surface-container-low">
-          {isLoadingTxns ? (
-            <div className="py-10 flex justify-center">
-              <Spinner size="md" />
+                Manage accounts
+              </Link>
             </div>
-          ) : recentTransactions.length === 0 ? (
-            <EmptyState
-              icon="receipt"
-              title="No transactions yet"
-              message="When you deposit, withdraw, or transfer funds, they will appear here."
-              action={{
-                label: "Deposit Funds",
-                onClick: () => {
-                  if (accounts.length > 0) {
-                    navigate(`/accounts/${accounts[0].accountNumber}?action=deposit`);
-                  } else {
-                    navigate("/accounts");
-                  }
-                },
-              }}
-            />
-          ) : (
-            recentTransactions.map((txn) => {
-              const isDeposit = txn.type === "deposit";
-              const isWithdraw = txn.type === "withdraw";
 
-              return (
-                <div
-                  key={txn._id}
-                  className="flex items-center justify-between p-3.5 hover:bg-surface-container-low/40 transition-colors"
+            {isLoadingAccounts ? (
+              <div className="py-8 flex justify-center rounded-xl bg-white border border-slate-200">
+                <Spinner size="md" />
+              </div>
+            ) : accounts.length === 0 ? (
+              <div className="p-6 rounded-xl bg-white border border-slate-200 text-center">
+                <p className="text-xs text-slate-500 mb-3">
+                  You do not have any bank accounts yet.
+                </p>
+                <Link
+                  to="/accounts"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                        isDeposit
-                          ? "bg-tertiary-fixed/30 text-tertiary"
-                          : isWithdraw
-                          ? "bg-error-container/40 text-error"
-                          : "bg-secondary-container text-primary"
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[20px]">
-                        {isDeposit
-                          ? "payments"
-                          : isWithdraw
-                          ? "shopping_bag"
-                          : "sync_alt"}
+                  Open account
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {accounts.map((acc) => (
+                  <div
+                    key={acc._id || acc.accountNumber}
+                    onClick={() => navigate(`/accounts/${acc.accountNumber}`)}
+                    className="p-4 rounded-xl bg-white border border-slate-200 hover:border-slate-300 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium text-slate-600">
+                        {acc.accountType === "savings" ? "Savings" : "Current"}
                       </span>
+                      <StatusBadge status={acc.status} />
                     </div>
-
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-semibold text-on-surface truncate">
-                        {txn.description ||
-                          (isDeposit
-                            ? "Deposit to Account"
-                            : isWithdraw
-                            ? "Cash Withdrawal"
-                            : "Account Transfer")}
-                      </span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs text-on-surface-variant">
-                          {formatDateShort(txn.createdAt)}
-                        </span>
-                        <span className="w-1 h-1 rounded-full bg-on-surface-variant/40"></span>
-                        <span
-                          className={`text-[11px] font-medium capitalize ${
-                            txn.status === "completed"
-                              ? "text-tertiary"
-                              : txn.status === "failed"
-                              ? "text-error"
-                              : "text-amber-600"
-                          }`}
-                        >
-                          {txn.status}
-                        </span>
-                      </div>
+                    <div className="text-lg font-semibold text-slate-900 tabular-nums">
+                      {showBalance ? formatCurrency(acc.balance) : "₹ ••••••"}
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono mt-1">
+                      {maskAccountNumber(acc.accountNumber)}
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-                  <span
-                    className={`text-sm font-bold shrink-0 tabular-nums ${
-                      isDeposit ? "text-tertiary" : "text-on-surface"
-                    }`}
-                  >
-                    {isDeposit ? "+" : "-"}
-                    {formatCurrency(txn.amount)}
-                  </span>
+          {/* Recent Transactions */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Recent transactions
+              </h2>
+              <Link
+                to="/transactions"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              >
+                View all
+              </Link>
+            </div>
+
+            <div className="rounded-xl bg-white border border-slate-200 overflow-hidden divide-y divide-slate-100">
+              {isLoadingTxns ? (
+                <div className="py-10 flex justify-center">
+                  <Spinner size="md" />
                 </div>
-              );
-            })
-          )}
+              ) : recentTransactions.length === 0 ? (
+                <EmptyState
+                  icon="receipt"
+                  title="No transactions yet"
+                  message="Deposits, withdrawals, and transfers will appear here."
+                  action={{
+                    label: "Deposit funds",
+                    onClick: () => {
+                      if (accounts.length > 0) {
+                        navigate(`/accounts/${accounts[0].accountNumber}?action=deposit`);
+                      } else {
+                        navigate("/accounts");
+                      }
+                    },
+                  }}
+                />
+              ) : (
+                recentTransactions.map((txn) => {
+                  const isDeposit = txn.type === "deposit";
+                  const isWithdraw = txn.type === "withdraw";
+                  const isCredit = isDeposit || txn.incoming;
+                  const accountInfo = formatTransactionFlow(txn);
+
+                  return (
+                    <div
+                      key={txn._id}
+                      className="flex items-center justify-between px-4 py-3 hover:bg-slate-50/70 transition-colors"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <p className="text-xs sm:text-sm font-medium text-slate-900 truncate">
+                          {txn.description ||
+                            (isDeposit
+                              ? "Deposit"
+                              : isWithdraw
+                              ? "Withdrawal"
+                              : "Transfer")}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {formatDateShort(txn.createdAt)}
+                          {accountInfo ? ` · ${accountInfo}` : ""} ·{" "}
+                          <span className="capitalize">{txn.status}</span>
+                        </p>
+                      </div>
+
+                      <span
+                        className={`text-xs sm:text-sm font-semibold shrink-0 tabular-nums ${
+                          isCredit ? "text-emerald-700" : "text-slate-900"
+                        }`}
+                      >
+                        {isCredit ? "+" : "-"}
+                        {formatCurrency(txn.amount)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
         </div>
+
+        {/* Account Assistant */}
+        <aside className="lg:col-span-5 rounded-xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Account assistant
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ask about balances, transfers, or recent activity.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isLoadingAi}
+              onClick={() => handleAskAi("")}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 disabled:opacity-50 transition-colors shrink-0"
+            >
+              {isLoadingAi ? "Working..." : "Summarize"}
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (aiQuestion.trim()) handleAskAi(aiQuestion);
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              maxLength={500}
+              value={aiQuestion}
+              onChange={(e) => setAiQuestion(e.target.value)}
+              placeholder="Ask a question..."
+              className="flex-1 h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+            />
+            <button
+              type="submit"
+              disabled={isLoadingAi || !aiQuestion.trim()}
+              className="px-3 h-9 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 transition-colors"
+            >
+              Ask
+            </button>
+          </form>
+
+          {aiError && <p className="text-xs text-red-600">{aiError}</p>}
+          {aiAnswer && (
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 text-xs text-slate-700 whitespace-pre-line leading-relaxed space-y-1">
+              {aiAnswer.split("\n").map((line, i) => (
+                <p key={i}>
+                  {line
+                    .replace(/^\*\s+/, "• ")
+                    .split(/(\*\*.*?\*\*)/g)
+                    .map((part, j) =>
+                      part.startsWith("**") && part.endsWith("**") ? (
+                        <strong key={j} className="font-semibold text-slate-900">
+                          {part.slice(2, -2)}
+                        </strong>
+                      ) : (
+                        part
+                      )
+                    )}
+                </p>
+              ))}
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ function TransactionBadge({ type, ledgerType }) {
     const ledgerLabels = { credit: "Credit", debit: "Debit" };
     return (
       <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase ${ledgerStyles[ledgerType] || ledgerStyles.debit}`}
+        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${ledgerStyles[ledgerType] || ledgerStyles.debit}`}
       >
         {ledgerLabels[ledgerType] || ledgerType}
       </span>
@@ -26,7 +26,7 @@ function TransactionBadge({ type, ledgerType }) {
   const styles = {
     deposit: "bg-emerald-50 text-emerald-700 border border-emerald-200",
     withdraw: "bg-red-50 text-red-700 border border-red-200",
-    transfer: "bg-blue-50 text-blue-700 border border-blue-200",
+    transfer: "bg-slate-100 text-slate-700 border border-slate-200",
   };
 
   const labels = {
@@ -37,7 +37,7 @@ function TransactionBadge({ type, ledgerType }) {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase ${styles[type] || styles.transfer}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${styles[type] || styles.transfer}`}
     >
       {labels[type] || type}
     </span>

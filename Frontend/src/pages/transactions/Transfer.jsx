@@ -46,17 +46,14 @@ function Transfer() {
       setFormError("Please select a source account.");
       return;
     }
-
     if (!toAccountNumber || !confirmToAccountNumber) {
-      setFormError("Please enter and confirm the beneficiary account number.");
+      setFormError("Please enter and confirm the destination account number.");
       return;
     }
-
     if (toAccountNumber !== confirmToAccountNumber) {
-      setFormError("Beneficiary account numbers do not match.");
+      setFormError("Account numbers do not match.");
       return;
     }
-
     if (fromAccountNumber === toAccountNumber) {
       setFormError("Source and destination accounts must be different.");
       return;
@@ -87,7 +84,6 @@ function Transfer() {
         description.trim()
       );
 
-      // Refresh accounts in Redux
       const accData = await getMyAccounts();
       if (accData.accounts) {
         dispatch(setAccounts(accData.accounts));
@@ -98,10 +94,9 @@ function Transfer() {
         fromAccount: fromAccountNumber,
         toAccount: toAccountNumber,
         ref: res.transaction?._id,
-        createdAt: new Date().toISOString(),
       });
 
-      showToast("Transfer completed successfully!", "success");
+      showToast("Transfer completed.", "success");
       setAmount("");
       setToAccountNumber("");
       setConfirmToAccountNumber("");
@@ -109,7 +104,7 @@ function Transfer() {
     } catch (err) {
       setFormError(
         err.response?.data?.message ||
-          "Transfer failed. Please check the recipient account number and balance."
+          "Transfer failed. Please verify the recipient account and balance."
       );
     } finally {
       setIsSubmitting(false);
@@ -117,72 +112,38 @@ function Transfer() {
   };
 
   return (
-    <div className="flex flex-col w-full max-w-2xl mx-auto px-4 py-4 gap-4 pb-12">
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
       {ToastComponent}
 
-      {/* Header Banner Card */}
-      <div className="bg-gradient-to-br from-primary via-primary-container to-primary-fixed-dim rounded-2xl p-5 text-on-primary shadow-sm relative overflow-hidden">
-        <div className="absolute -right-4 -bottom-6 w-28 h-28 bg-surface-container-lowest/10 rounded-full blur-xl pointer-events-none"></div>
-        <div className="flex items-start justify-between relative z-10">
-          <div className="flex flex-col gap-0.5 max-w-[85%]">
-            <div className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-tertiary-fixed">
-                verified_user
-              </span>
-              <span className="text-[11px] font-semibold tracking-wider uppercase text-tertiary-fixed">
-                Instant Settlement
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-on-primary">
-              Transfer Money
-            </h1>
-            <p className="text-xs text-on-primary-container leading-tight mt-0.5">
-              Real-time funds transfer with FinLedger atomic debit and credit
-              ledger verification.
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-surface-container-lowest/15 backdrop-blur-md flex items-center justify-center text-on-primary shadow-inner">
-            <span className="material-symbols-outlined text-[24px]">send</span>
-          </div>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          Transfer money
+        </h1>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Send funds between your accounts or to another FinLedger account
+        </p>
       </div>
 
       {formError && (
-        <div className="p-3.5 rounded-xl bg-error-container/50 border border-error/20 flex items-start gap-2.5">
-          <span className="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5">
-            error
-          </span>
-          <span className="text-xs text-on-error-container font-medium leading-relaxed">
-            {formError}
-          </span>
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+          {formError}
         </div>
       )}
 
       <form onSubmit={handleTransfer} className="space-y-4">
-        {/* Step 1: Source Account Selection */}
-        <section className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant/30 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-fixed text-primary text-xs flex items-center justify-center font-bold">
-                1
-              </span>
-              <span className="text-xs font-bold text-on-surface uppercase tracking-wider">
-                Debit Source Account
-              </span>
-            </div>
-            <span className="text-[11px] text-tertiary-container bg-surface-container-high px-2 py-0.5 rounded-full font-semibold">
-              Verified
-            </span>
-          </div>
+        {/* Source Account */}
+        <section className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
+          <span className="text-xs font-semibold text-slate-900 block">
+            From account
+          </span>
 
           {activeAccounts.length === 0 ? (
-            <p className="text-xs text-error font-medium">
-              You do not have any active accounts. Please open one first.
+            <p className="text-xs text-red-600">
+              You do not have any active accounts.
             </p>
           ) : (
             <>
-              {/* Account Switcher Chips */}
-              <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container-low rounded-xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {activeAccounts.map((acc) => {
                   const isSelected = acc.accountNumber === fromAccountNumber;
                   return (
@@ -190,72 +151,37 @@ function Transfer() {
                       key={acc.accountNumber}
                       type="button"
                       onClick={() => setFromAccountNumber(acc.accountNumber)}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${
+                      className={`flex items-center justify-between p-3 rounded-lg border text-left transition-colors ${
                         isSelected
-                          ? "bg-surface-container-lowest text-primary shadow-xs"
-                          : "text-on-surface-variant hover:text-on-surface"
+                          ? "border-slate-900 bg-slate-50"
+                          : "border-slate-200 hover:bg-slate-50"
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {acc.accountType === "current" ? "domain" : "savings"}
-                      </span>
-                      <span className="truncate">
-                        {acc.accountType === "savings" ? "Savings" : "Current"} (
-                        {maskAccountNumber(acc.accountNumber)})
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-900 block">
+                          {acc.accountType === "savings" ? "Savings" : "Current"}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-mono">
+                          {maskAccountNumber(acc.accountNumber)}
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold text-slate-900 tabular-nums">
+                        {formatCurrency(acc.balance)}
                       </span>
                     </button>
                   );
                 })}
               </div>
-
-              {/* Active Account Detailed Info */}
-              {selectedSourceAccount && (
-                <div className="bg-surface-container-low rounded-xl p-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-[20px]">
-                        {selectedSourceAccount.accountType === "current"
-                          ? "domain"
-                          : "savings"}
-                      </span>
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold text-on-surface truncate">
-                        {selectedSourceAccount.accountType === "savings"
-                          ? "Premium Savings Account"
-                          : "Current Commercial Account"}
-                      </span>
-                      <span className="text-[11px] text-on-surface-variant font-mono">
-                        {selectedSourceAccount.accountNumber}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-[11px] text-on-surface-variant block">
-                      Available Balance
-                    </span>
-                    <span className="text-sm font-bold text-primary tabular-nums">
-                      {formatCurrency(selectedSourceAccount.balance)}
-                    </span>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </section>
 
-        {/* Step 2: Beneficiary Details */}
-        <section className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant/30 flex flex-col gap-3">
+        {/* Destination Account */}
+        <section className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-fixed text-primary text-xs flex items-center justify-center font-bold">
-                2
-              </span>
-              <span className="text-xs font-bold text-on-surface uppercase tracking-wider">
-                Beneficiary Details
-              </span>
-            </div>
-            {/* Quick self-transfer option if user has more than 1 account */}
+            <span className="text-xs font-semibold text-slate-900">
+              To account
+            </span>
             {activeAccounts.length > 1 && (
               <button
                 type="button"
@@ -268,91 +194,63 @@ function Transfer() {
                     setConfirmToAccountNumber(other.accountNumber);
                   }
                 }}
-                className="text-primary text-xs font-bold hover:underline flex items-center gap-1"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 underline"
               >
-                <span className="material-symbols-outlined text-[16px]">
-                  swap_horiz
-                </span>
-                Transfer to own account
+                Use own account
               </button>
             )}
           </div>
 
-          <div className="space-y-3">
-            {/* Beneficiary Account Number */}
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-on-surface-variant">
-                Beneficiary Account Number
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-slate-600 block">
+                Account number
               </label>
-              <div className="relative flex items-center">
-                <span className="material-symbols-outlined absolute left-3 text-[18px] text-outline">
-                  credit_card
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={toAccountNumber}
-                  onChange={(e) => setToAccountNumber(e.target.value.trim())}
-                  placeholder="Enter 12-digit account number"
-                  className="w-full h-11 pl-9 pr-3 bg-surface-container-low focus:bg-surface-container-lowest rounded-xl text-sm font-mono text-on-surface placeholder:text-outline outline-none focus:ring-2 focus:ring-primary transition-all border border-outline-variant/30"
-                />
-              </div>
+              <input
+                type="text"
+                required
+                value={toAccountNumber}
+                onChange={(e) => setToAccountNumber(e.target.value.trim())}
+                placeholder="12-digit account number"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
             </div>
 
-            {/* Confirm Account Number */}
-            <div className="flex flex-col gap-1">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-on-surface-variant">
-                  Confirm Beneficiary Account Number
+                <label className="text-xs text-slate-600 block">
+                  Confirm account number
                 </label>
                 {toAccountNumber && confirmToAccountNumber && (
                   <span
-                    className={`text-[11px] font-semibold flex items-center gap-0.5 ${
-                      isMatching ? "text-tertiary" : "text-error"
+                    className={`text-[11px] font-medium ${
+                      isMatching ? "text-emerald-700" : "text-red-600"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[14px]">
-                      {isMatching ? "check_circle" : "cancel"}
-                    </span>
-                    {isMatching ? "Matches" : "Does not match"}
+                    {isMatching ? "Matches" : "Mismatch"}
                   </span>
                 )}
               </div>
-              <div className="relative flex items-center">
-                <span className="material-symbols-outlined absolute left-3 text-[18px] text-outline">
-                  lock
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={confirmToAccountNumber}
-                  onChange={(e) =>
-                    setConfirmToAccountNumber(e.target.value.trim())
-                  }
-                  placeholder="Re-enter account number"
-                  className="w-full h-11 pl-9 pr-3 bg-surface-container-low focus:bg-surface-container-lowest rounded-xl text-sm font-mono text-on-surface placeholder:text-outline outline-none focus:ring-2 focus:ring-primary transition-all border border-outline-variant/30"
-                />
-              </div>
+              <input
+                type="text"
+                required
+                value={confirmToAccountNumber}
+                onChange={(e) => setConfirmToAccountNumber(e.target.value.trim())}
+                placeholder="Re-enter account number"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+              />
             </div>
           </div>
         </section>
 
-        {/* Step 3: Transfer Amount & Description */}
-        <section className="bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant/30 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-fixed text-primary text-xs flex items-center justify-center font-bold">
-                3
-              </span>
-              <span className="text-xs font-bold text-on-surface uppercase tracking-wider">
-                Transfer Amount
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-3">
+        {/* Amount & Note */}
+        <section className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-900 block">
+              Amount
+            </label>
             <div className="relative flex items-center">
-              <span className="absolute left-3.5 text-lg font-bold text-on-surface-variant">
+              <span className="absolute left-3.5 text-sm font-medium text-slate-500">
                 ₹
               </span>
               <input
@@ -363,113 +261,101 @@ function Transfer() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full h-12 pl-9 pr-3 rounded-xl bg-surface-container-low focus:bg-surface-container-lowest text-on-surface font-bold text-xl tabular-nums placeholder:text-outline/50 outline-none focus:ring-2 focus:ring-primary transition-all border border-outline-variant/30"
-              />
-            </div>
-
-            {/* Quick Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              {quickPillAmounts.map((pill) => (
-                <button
-                  key={pill}
-                  type="button"
-                  onClick={() => setAmount(pill.toString())}
-                  className="shrink-0 px-3 py-1 rounded-full bg-surface-container text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
-                >
-                  +₹{pill.toLocaleString("en-IN")}
-                </button>
-              ))}
-            </div>
-
-            {/* Description */}
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-on-surface-variant">
-                Payment Remark / Memo (Optional)
-              </label>
-              <input
-                type="text"
-                maxLength={200}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. Rent, Vendor Payment, Personal"
-                className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low focus:bg-surface-container-lowest text-xs text-on-surface placeholder:text-outline/50 outline-none focus:ring-2 focus:ring-primary transition-all border border-outline-variant/30"
+                className="w-full h-11 pl-8 pr-3 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold text-base tabular-nums placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
               />
             </div>
           </div>
 
-          {/* Transfer Button */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {quickPillAmounts.map((pill) => (
+              <button
+                key={pill}
+                type="button"
+                onClick={() => setAmount(pill.toString())}
+                className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+              >
+                +₹{pill.toLocaleString("en-IN")}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-slate-600 block">
+              Note (optional)
+            </label>
+            <input
+              type="text"
+              maxLength={200}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Rent, invoice, savings transfer"
+              className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+            />
+          </div>
+
           <button
             type="submit"
             disabled={isSubmitting || !isMatching}
-            className="w-full mt-2 h-12 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full h-10 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? (
-              <Spinner size="sm" />
-            ) : (
-              <span className="material-symbols-outlined text-[20px]">
-                arrow_forward
-              </span>
-            )}
-            <span>{isSubmitting ? "Settling Transfer..." : "Transfer Funds"}</span>
+            {isSubmitting && <Spinner size="sm" />}
+            <span>{isSubmitting ? "Processing transfer..." : "Send transfer"}</span>
           </button>
         </section>
       </form>
 
-      {/* Success Modal / Receipt */}
+      {/* Receipt Modal */}
       {successReceipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-on-surface/50 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-outline-variant/30 text-center animate-in fade-in zoom-in-95 duration-150">
-            <div className="w-16 h-16 rounded-full bg-tertiary-fixed/40 text-tertiary flex items-center justify-center mx-auto mb-3">
-              <span className="material-symbols-outlined text-[36px]">
-                check_circle
-              </span>
-            </div>
-            <h2 className="text-xl font-extrabold text-on-surface">
-              Transfer Successful!
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg border border-slate-200">
+            <h2 className="text-base font-semibold text-slate-900">
+              Transfer sent
             </h2>
-            <p className="text-xs text-on-surface-variant mt-1">
-              Funds have been transferred and recorded on the immutable ledger.
+            <p className="text-xs text-slate-500 mt-1">
+              Funds have been transferred and recorded on your ledger.
             </p>
 
-            <div className="my-5 p-3.5 rounded-xl bg-surface-container-low space-y-2 text-left">
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">Amount:</span>
-                <span className="font-bold text-on-surface tabular-nums">
+            <div className="my-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Amount</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
                   {formatCurrency(successReceipt.amount)}
                 </span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">From Account:</span>
-                <span className="font-mono text-on-surface">
+              <div className="flex justify-between">
+                <span className="text-slate-500">From</span>
+                <span className="font-mono text-slate-900">
                   {maskAccountNumber(successReceipt.fromAccount)}
                 </span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">To Account:</span>
-                <span className="font-mono text-on-surface">
+              <div className="flex justify-between">
+                <span className="text-slate-500">To</span>
+                <span className="font-mono text-slate-900">
                   {maskAccountNumber(successReceipt.toAccount)}
                 </span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">Reference ID:</span>
-                <span className="font-mono text-[10px] text-primary truncate max-w-[150px]">
-                  {successReceipt.ref}
-                </span>
-              </div>
+              {successReceipt.ref && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Reference</span>
+                  <span className="font-mono text-[11px] text-slate-700 truncate max-w-[160px]">
+                    {successReceipt.ref}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2">
               <button
                 onClick={() => setSuccessReceipt(null)}
-                className="flex-1 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface transition-colors"
+                className="flex-1 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
               >
-                Make Another
+                Done
               </button>
               <button
                 onClick={() => navigate("/ledger")}
-                className="flex-1 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-sm hover:bg-primary-container transition-colors"
+                className="flex-1 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
               >
-                View Ledger
+                View ledger
               </button>
             </div>
           </div>

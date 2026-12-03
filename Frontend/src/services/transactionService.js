@@ -62,10 +62,10 @@ export async function transfer(
  * GET /api/transactions?page=&limit=
  * Returns: { transactions[], pagination }
  */
-export async function getMyTransactions(page = 1, limit = 10) {
-  const response = await axiosInstance.get("/transactions", {
-    params: { page, limit },
-  });
+export async function getMyTransactions(page = 1, limit = 10, accountNumber = "") {
+  const params = { page, limit };
+  if (accountNumber) params.accountNumber = accountNumber;
+  const response = await axiosInstance.get("/transactions", { params });
   return response.data;
 }
 
@@ -73,10 +73,10 @@ export async function getMyTransactions(page = 1, limit = 10) {
  * GET /api/transactions/ledger?page=&limit=
  * Returns: { ledger[], pagination }
  */
-export async function getMyLedger(page = 1, limit = 10) {
-  const response = await axiosInstance.get("/transactions/ledger", {
-    params: { page, limit },
-  });
+export async function getMyLedger(page = 1, limit = 10, accountNumber = "") {
+  const params = { page, limit };
+  if (accountNumber) params.accountNumber = accountNumber;
+  const response = await axiosInstance.get("/transactions/ledger", { params });
   return response.data;
 }
 

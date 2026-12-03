@@ -16,12 +16,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     @Query("""
             SELECT t FROM Transaction t
-            WHERE t.userId = :userId
-              AND (t.accountId IN :accountIds OR t.fromAccountId IN :accountIds OR t.toAccountId IN :accountIds)
+            WHERE t.accountId IN :accountIds OR t.fromAccountId IN :accountIds OR t.toAccountId IN :accountIds
             ORDER BY t.createdAt DESC, t.id DESC
             """)
     Page<Transaction> findUserTransactions(
-            @Param("userId") UUID userId,
             @Param("accountIds") Collection<UUID> accountIds,
             Pageable pageable);
 }
