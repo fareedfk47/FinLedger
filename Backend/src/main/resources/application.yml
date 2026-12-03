@@ -27,12 +27,12 @@ spring:
   ai:
     retry:
       max-attempts: 1
-    google:
-      genai:
-        api-key: ${GEMINI_API_KEY:not-configured}
-        chat:
-          options:
-            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    openai:
+      api-key: ${GROQ_API_KEY:not-configured}
+      base-url: https://api.groq.com/openai
+      chat:
+        options:
+          model: ${GROQ_MODEL:openai/gpt-oss-20b}
 
 jwt:
   secret: ${JWT_SECRETKEY:finledger-dev-jwt-secret-key-change-in-production}

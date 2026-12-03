@@ -29,7 +29,7 @@ public class AiService {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
 
-    @Value("${spring.ai.google.genai.api-key:not-configured}")
+    @Value("${spring.ai.openai.api-key:not-configured}")
     private String apiKey;
 
     public AiService(ChatClient.Builder chatClientBuilder,
@@ -44,7 +44,7 @@ public class AiService {
 
     public String getInsights(UUID userId, String question) {
         if (apiKey == null || apiKey.isBlank() || "not-configured".equals(apiKey)) {
-            throw new ApiException(503, "AI insights require GEMINI_API_KEY in Backend/.env");
+            throw new ApiException(503, "AI insights require GROQ_API_KEY in environment configuration");
         }
         if (question != null && question.trim().length() > 500) {
             throw new ApiException(400, "Question cannot exceed 500 characters");
