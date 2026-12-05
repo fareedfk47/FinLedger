@@ -209,7 +209,7 @@ function Accounts() {
                   </div>
                 </div>
 
-                <div className="flex items-end justify-between pt-3 border-t border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-3 border-t border-slate-100">
                   <div>
                     <span className="text-[11px] text-slate-500 block">
                       Available balance
@@ -228,7 +228,7 @@ function Accounts() {
                         setNextPin("");
                         setPinError("");
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                         acc.pinSet
                           ? "border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
                           : "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800"
@@ -238,7 +238,7 @@ function Accounts() {
                     </button>
                     <button
                       onClick={() => navigate(`/accounts/${acc.accountNumber}`)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors"
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors whitespace-nowrap"
                     >
                       Deposit / Withdraw
                     </button>

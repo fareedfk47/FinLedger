@@ -15,7 +15,7 @@ function TopBar() {
   const initials = getInitials(user?.name || "");
 
   return (
-    <header className="fixed top-0 w-full z-50 bg-white border-b border-slate-200 pt-safe">
+    <header className="sticky top-0 w-full z-50 bg-white border-b border-slate-200 pt-safe">
       <div className="max-w-5xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-6">
         <div className="flex items-center gap-8">
           <Link to="/dashboard" className="flex items-center gap-2 shrink-0">

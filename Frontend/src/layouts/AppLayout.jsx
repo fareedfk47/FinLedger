@@ -11,8 +11,8 @@ function AppLayout() {
     <div className="min-h-screen bg-surface flex flex-col">
       <TopBar />
 
-      {/* Main content — padded to clear fixed top bar and mobile bottom bar */}
-      <main className="flex-1 pt-14 pb-20 md:pb-10">
+      {/* Main content — padded to clear mobile bottom bar */}
+      <main className="flex-1 pb-20 md:pb-10">
         <Outlet />
       </main>
 

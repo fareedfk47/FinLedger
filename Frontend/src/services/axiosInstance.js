@@ -3,6 +3,7 @@ import axios from "axios";
 const axiosInstance = axios.create({
   baseURL: "/api",
   withCredentials: true, // send HTTP-only cookie on every request
+  timeout: 65000,
   headers: {
     "Content-Type": "application/json",
   },

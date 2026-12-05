@@ -1,18 +1,12 @@
 import { useSelector } from "react-redux";
 import { Navigate, Outlet } from "react-router-dom";
-import { FullPageSpinner } from "../components/ui/Spinner";
 
 /**
- * PublicOnlyRoute — prevents authenticated users from accessing /login or /register.
- * While isLoading → spinner.
- * Once resolved: authenticated → /dashboard; else → render page.
+ * PublicOnlyRoute — renders /login and /register immediately without blocking
+ * on server wake-up; redirects to /dashboard if authenticated.
  */
 function PublicOnlyRoute() {
-  const { isAuthenticated, isLoading } = useSelector((state) => state.auth);
-
-  if (isLoading) {
-    return <FullPageSpinner />;
-  }
+  const { isAuthenticated } = useSelector((state) => state.auth);
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;

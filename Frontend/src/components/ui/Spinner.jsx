@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+
 function Spinner({ size = "md", className = "" }) {
   const sizes = {
     sm: "w-4 h-4 border-2",
@@ -15,11 +17,20 @@ function Spinner({ size = "md", className = "" }) {
 }
 
 export function FullPageSpinner() {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface">
-      <div className="flex flex-col items-center gap-4">
+    <div className="min-h-screen flex items-center justify-center bg-surface px-4 text-center">
+      <div className="flex flex-col items-center gap-3">
         <Spinner size="lg" />
-        <p className="text-sm text-on-surface-variant font-medium">Loading…</p>
+        <p className="text-sm text-on-surface-variant font-medium">
+          {slow ? "Waking up server (~30s on first load)..." : "Loading…"}
+        </p>
       </div>
     </div>
   );

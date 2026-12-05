@@ -92,30 +92,30 @@ function Ledger() {
       </div>
 
       {/* Summary Row */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between sm:block p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 sm:block">
             Credits (page)
           </span>
-          <span className="text-base sm:text-lg font-semibold text-emerald-700 mt-0.5 block tabular-nums">
+          <span className="text-sm sm:text-lg font-semibold text-emerald-700 sm:mt-0.5 sm:block tabular-nums">
             {formatCurrency(totalInflow)}
           </span>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">
+        <div className="flex items-center justify-between sm:block p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 sm:block">
             Debits (page)
           </span>
-          <span className="text-base sm:text-lg font-semibold text-red-600 mt-0.5 block tabular-nums">
+          <span className="text-sm sm:text-lg font-semibold text-red-600 sm:mt-0.5 sm:block tabular-nums">
             {formatCurrency(totalOutflow)}
           </span>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">
+        <div className="flex items-center justify-between sm:block p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 sm:block">
             Net
           </span>
-          <span className="text-base sm:text-lg font-semibold text-slate-900 mt-0.5 block tabular-nums">
+          <span className="text-sm sm:text-lg font-semibold text-slate-900 sm:mt-0.5 sm:block tabular-nums">
             {netVariance >= 0 ? "+" : ""}
             {formatCurrency(netVariance)}
           </span>
