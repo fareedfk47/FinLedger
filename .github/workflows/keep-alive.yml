@@ -1,0 +1,19 @@
+name: Keep Render Alive
+
+# To pause auto-sleep prevention (return to normal 15-min Render sleep):
+#   Option A (no code edit): GitHub -> Actions -> Keep Render Alive -> "..." -> Disable workflow
+#   Option B (code edit):    Comment out the `schedule:` block below and push
+# To resume always-alive:   Re-enable workflow in GitHub Actions or uncomment `schedule:`.
+
+on:
+  schedule:
+    # Off-peak 10-min schedule (reduces GitHub Actions queue delay vs :00/:10)
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping FinLedger health endpoint
+        run: curl -fsS --max-time 60 https://finledger-bank.onrender.com/api/health
