@@ -14,7 +14,7 @@ import java.util.UUID;
 
 @Service
 public class JwtService {
-    private static final long EXPIRATION_MS = 7L * 24 * 60 * 60 * 1000;
+    private static final long EXPIRATION_MS = 24L * 60 * 60 * 1000;
     private final SecretKey signingKey;
 
     public JwtService(@Value("${jwt.secret}") String secret) {

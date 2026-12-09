@@ -36,7 +36,7 @@ public class AuthController {
                 req.getRemoteAddr(), req.getHeader("User-Agent"));
 
         return ResponseEntity.status(201)
-                .header(HttpHeaders.SET_COOKIE, buildTokenCookie(result.token(), Duration.ofDays(7)).toString())
+                .header(HttpHeaders.SET_COOKIE, buildTokenCookie(result.token(), Duration.ofHours(24)).toString())
                 .body(Map.of(
                         "message", "User registered successfully",
                         "status", "Success",
@@ -51,7 +51,7 @@ public class AuthController {
                 req.getRemoteAddr(), req.getHeader("User-Agent"));
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, buildTokenCookie(result.token(), Duration.ofDays(7)).toString())
+                .header(HttpHeaders.SET_COOKIE, buildTokenCookie(result.token(), Duration.ofHours(24)).toString())
                 .body(Map.of(
                         "message", "Login successful",
                         "status", "Success",
